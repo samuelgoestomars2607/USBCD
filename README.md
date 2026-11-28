@@ -6,7 +6,9 @@
 
 *Deutsche Version: [README.de.md](README.de.md)*
 
-[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/unusual_paper97)
+<p align="center">
+  <a href="https://buymeacoffee.com/unusual_paper97"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black" height="44" alt="Buy me a coffee"></a>
+</p>
 
 Connect the tablet via USB-C → Windows gets a **new monitor** with the tablet's native resolution and highest
 refresh rate. There is also an output **"USBCD Tablet Speakers"** that you can choose in Windows.
