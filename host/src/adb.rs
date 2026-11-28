@@ -72,6 +72,12 @@ impl Adb {
                 return Err(anyhow::Error::new(TimedOut(limit.as_secs()))
                     .context(format!("adb {args:?}")));
             }
+            // Beim Beenden von USBCD nicht auf eine lange Installation warten
+            if crate::state::shutdown() {
+                let _ = child.kill();
+                let _ = child.wait();
+                bail!("adb {:?}: abgebrochen, USBCD wird beendet", args);
+            }
             std::thread::sleep(pause);
             pause = (pause * 2).min(Duration::from_millis(50));
         };

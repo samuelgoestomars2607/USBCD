@@ -84,9 +84,13 @@ fn device_name(adb: &Adb, serial: &str) -> String {
     serial.to_string()
 }
 
+/// Grenze für die Nachfragen nach einer gescheiterten Installation: Hängt das Tablet,
+/// soll die Meldung nicht noch länger auf sich warten lassen.
+const QUICK: Duration = Duration::from_secs(10);
+
 /// Hersteller laut Android (`ro.product.manufacturer`), klein geschrieben, z. B. „samsung“.
 fn manufacturer(adb: &Adb, serial: &str) -> String {
-    adb.on(serial, &["shell", "getprop", "ro.product.manufacturer"])
+    adb.on_for(serial, &["shell", "getprop", "ro.product.manufacturer"], QUICK)
         .map(|o| {
             o.chars()
                 .filter(|c| c.is_ascii_alphanumeric() || *c == ' ')
@@ -108,7 +112,7 @@ fn storage_full(msg: &str) -> bool {
 
 /// Freier Speicher für Apps (`/data`) in MB – nur fürs Log.
 fn free_mb(adb: &Adb, serial: &str) -> Option<u64> {
-    let out = adb.on(serial, &["shell", "df", "-k", "/data"]).ok()?;
+    let out = adb.on_for(serial, &["shell", "df", "-k", "/data"], QUICK).ok()?;
     let line = out.lines().rfind(|l| !l.trim().is_empty())?;
     let kb: u64 = line.split_whitespace().nth(3)?.parse().ok()?;
     Some(kb / 1024)
@@ -509,6 +513,9 @@ fn ensure_app(adb: &Adb, cfg: &Config, serial: &str, st: &mut Dev) -> Option<u32
                     // anders signierte Fassung (z. B. aus Android Studio): ersetzen
                     log!("Vorhandene App anders signiert – wird ersetzt");
                     let _ = adb.on(serial, &["uninstall", &cfg.android_package]);
+                    // Die alte App ist jetzt weg – scheitert die Installation, darf USBCD
+                    // nicht so tun, als wäre sie noch da.
+                    installed = None;
                     res = adb.on_for(serial, &["install", &apk_s], adb::INSTALL);
                 }
             }

@@ -332,7 +332,7 @@ important details in `diagnose.txt`. The service and the setup log to `C:\Progra
   Often a prompt on the tablet is waiting to be confirmed. If the tablet does not respond for 5 minutes, USBCD
   cancels the installation; then reconnect the tablet. If the existing app does not match, uninstall it on the tablet.
 * **Tablet is not detected at all (not Samsung):** From Android 10 on, Windows needs no extra driver. Older tablets
-  (Android 8 and 9) and Amazon Fire tablets need their manufacturer's USB driver.
+  (Android 8 and 9) and Amazon Fire tablets may need their manufacturer's USB driver.
 * **Tablet shows "Picture not supported":** none of the tablet's decoders could decode the picture, not even at the
   smallest step. The log shows which steps were tried (lines "Übertragungsstufen" and "Tablet kann … nicht
   anzeigen") – feel free to report it as an issue.

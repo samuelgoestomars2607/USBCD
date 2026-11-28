@@ -339,7 +339,7 @@ wichtigen Angaben in `diagnose.txt`. Dienst und Setup protokollieren nach `C:\Pr
   bricht USBCD die Installation ab; danach das Tablet neu anstecken. Passt die vorhandene App nicht, sie auf dem
   Tablet deinstallieren.
 * **Tablet wird gar nicht erkannt (kein Samsung):** Ab Android 10 braucht Windows keinen eigenen Treiber. Ältere
-  Tablets (Android 8 und 9) und Amazon-Fire-Tablets brauchen den USB-Treiber ihres Herstellers.
+  Tablets (Android 8 und 9) und Amazon-Fire-Tablets brauchen unter Umständen den USB-Treiber ihres Herstellers.
 * **Tablet zeigt „Bild wird nicht unterstützt“:** Kein Decoder des Tablets konnte das Bild dekodieren, auch nicht
   in der kleinsten Stufe. Welche Stufen probiert wurden, steht im Log (Zeilen „Übertragungsstufen“ und „Tablet kann …
   nicht anzeigen“) – gern als Issue melden.
@@ -415,8 +415,8 @@ installer/  Setup bauen.cmd · build-installer.ps1 · USBCD.iss (de/en) · setup
 ## Mitmachen
 
 Fehler und Ideen gern als [Issue](../../issues). Hast du USBCD mit einem anderen Tablet ausprobiert: Für einen
-[Gerätebericht](../../issues/new?template=geraetebericht.yml) gibt es eine Vorlage. Bei Fehlern hilft die Datei `diagnose.txt` (Startmenü →
-**USBCD – Diagnose**) oder `usbcd.log` – vor dem Hochladen kurz durchsehen, ob etwas Persönliches drinsteht.
+[Gerätebericht](../../issues/new?template=geraetebericht.yml) gibt es eine Vorlage. Bei Fehlern hilft die Datei
+`diagnose.txt` (Startmenü → **USBCD – Diagnose**) oder `usbcd.log` – vor dem Hochladen kurz durchsehen, ob etwas Persönliches drinsteht.
 Pull Requests sind willkommen; alle sichtbaren Texte gibt es auf Deutsch und Englisch.
 
 ## Lizenz
