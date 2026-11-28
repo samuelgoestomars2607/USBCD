@@ -1,6 +1,6 @@
 [package]
 name = "usbcd"
-version = "0.6.23"
+version = "0.6.24"
 edition = "2021"
 license = "GPL-3.0-or-later"
 authors = ["Samuel E. Ramirez"]
@@ -43,6 +43,7 @@ windows-sys = { version = "0.59", features = [
   "Win32_Globalization",
   "Win32_Networking_WinHttp",
   "Win32_Security_Cryptography",
+  "Win32_Security_WinTrust",
   "Win32_Graphics_Gdi",
   "Win32_System_Com",
   "Win32_System_DataExchange",
