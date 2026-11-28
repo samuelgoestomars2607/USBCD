@@ -103,7 +103,32 @@ switch ($Action) {
         $setup = Get-ChildItem -LiteralPath $Dest -Recurse -Filter $arch | Select-Object -First 1
         if (-not $setup) { throw "$arch nicht im Archiv" }
         Assert-VbAudio $setup.FullName
-        $p = Start-Process -FilePath $setup.FullName -ArgumentList '-i', '-h' -WorkingDirectory $setup.DirectoryName -Wait -PassThru
+        # Die Treiberkataloge sind von VB-Audio signiert, nicht von Microsoft. Windows fragt
+        # deshalb „Möchten Sie diese Gerätesoftware installieren?“ – auch mit -i -h, was
+        # stille Installationen (winget) blockiert. Den Herausgeber nach Prüfung der Signatur
+        # nur für die Dauer der Installation vertrauen und danach wieder austragen.
+        $store = New-Object System.Security.Cryptography.X509Certificates.X509Store('TrustedPublisher', 'LocalMachine')
+        $store.Open('ReadWrite')
+        $added = @()
+        try {
+            Get-ChildItem -LiteralPath $Dest -Recurse -Filter '*.cat' | ForEach-Object {
+                $s = Get-AuthenticodeSignature -LiteralPath $_.FullName
+                $c = $s.SignerCertificate
+                if ($s.Status -ne 'Valid' -or -not $c -or $c.Subject -notmatch 'BUREL') { return }
+                $known = @($store.Certificates | Where-Object { $_.Thumbprint -eq $c.Thumbprint }).Count -gt 0
+                if ($known -or @($added | Where-Object { $_.Thumbprint -eq $c.Thumbprint }).Count -gt 0) { return }
+                $store.Add($c)
+                $added += $c
+                Write-Output "   Herausgeber vorübergehend vertrauenswürdig: $($c.Subject)"
+            }
+            $p = Start-Process -FilePath $setup.FullName -ArgumentList '-i', '-h' -WorkingDirectory $setup.DirectoryName -Wait -PassThru
+        } finally {
+            foreach ($c in $added) {
+                $store.Remove($c)
+                Write-Output "   Herausgeber wieder ausgetragen: $($c.Subject)"
+            }
+            $store.Close()
+        }
         Write-Output "VB-CABLE-Setup beendet mit $($p.ExitCode)"
         # Merker: dieses VB-CABLE hat USBCD installiert (für die Deinstallation)
         Set-Content -LiteralPath (Join-Path $Dest 'installiert-von-usbcd.txt') -Value $setup.FullName

@@ -104,10 +104,10 @@ better choice. Not in the table is OpenDisplay, also open source, because it
   the caller is the installed `USBCD.exe` (by its program path). That keeps other programs out, but is no hard
   barrier against malware already running under your account – which is why the commands can do nothing more than
   switch the virtual monitor and set up the tablet speaker.
-* **Monitor driver:** the Virtual Display Driver is signed by the SignPath Foundation, not by Microsoft. So that
-  Windows doesn't ask during installation (and silent installs such as via winget work), the setup checks the
-  signature, trusts this publisher only while the driver is being installed and removes the entry again afterwards.
-  If you had already trusted SignPath yourself, that stays as it is.
+* **Driver publishers:** the monitor driver (Virtual Display Driver) is signed by the SignPath Foundation, VB-CABLE
+  by VB-Audio – neither by Microsoft. So that Windows doesn't ask during installation (and silent installs such as
+  via winget work), the setup checks each signature, trusts the publisher only while its driver is being installed
+  and removes the entry again afterwards. If you had already trusted it yourself, that stays as it is.
 * **Mutual sign-in PC ↔ tablet:** on launch the app receives a random secret via adb (kept in memory only, valid
   while USBCD runs). Every connection starts with an HMAC-SHA256 challenge-response in both directions. Another app
   occupying the USBCD port on the tablet therefore gets no picture, and nobody can feed the app a fake picture.

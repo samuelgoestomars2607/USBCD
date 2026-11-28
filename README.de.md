@@ -106,10 +106,11 @@ SuperDisplay besser bedient. Nicht in der Tabelle ist OpenDisplay, ebenfalls Ope
   hält andere Programme fern, ist aber keine harte Grenze gegen Schadsoftware, die schon unter deinem Konto läuft –
   deshalb können die Befehle nicht mehr, als den virtuellen Monitor zu schalten und den Tablet-Lautsprecher
   einzurichten.
-* **Monitor-Treiber:** Der Virtual Display Driver ist von der SignPath Foundation signiert, nicht von Microsoft.
-  Damit Windows bei der Installation nicht nachfragt (und stille Installationen wie über winget funktionieren),
-  prüft das Setup die Signatur, trägt diesen Herausgeber nur für die Dauer der Treiberinstallation als
-  vertrauenswürdig ein und entfernt den Eintrag danach wieder. War SignPath bei dir schon eingetragen, bleibt das so.
+* **Treiber-Herausgeber:** Der Monitor-Treiber (Virtual Display Driver) ist von der SignPath Foundation signiert,
+  VB-CABLE von VB-Audio – beide nicht von Microsoft. Damit Windows bei der Installation nicht nachfragt (und stille
+  Installationen wie über winget funktionieren), prüft das Setup jeweils die Signatur, trägt den Herausgeber nur für
+  die Dauer der Treiberinstallation als vertrauenswürdig ein und entfernt den Eintrag danach wieder. War er bei dir
+  schon eingetragen, bleibt das so.
 * **Gegenseitige Anmeldung PC ↔ Tablet:** Beim Start bekommt die App über adb ein zufälliges Geheimnis
   (nur im Arbeitsspeicher, gültig solange USBCD läuft). Jede Verbindung beginnt mit einem HMAC-SHA256-
   Challenge-Response in beide Richtungen. Eine fremde App, die den USBCD-Anschluss auf dem Tablet belegt,
