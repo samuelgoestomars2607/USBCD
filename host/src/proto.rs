@@ -130,6 +130,10 @@ pub struct Hello {
     pub height: u32,
     pub refresh: f32,
     pub density_dpi: u32,
+    /// Echte Pixeldichte des Displays (Pixel pro Zoll) – daraus die physische Größe
+    /// für die Skalierung in Windows (ab App 0.6.21; 0 = ältere App)
+    pub xdpi: f32,
+    pub ydpi: f32,
     pub codecs: HashMap<String, CodecCaps>,
     /// Was jeder Decoder bei welcher Größe schafft (ab App 0.6.18; leer = ältere App)
     pub modes: Vec<crate::ladder::DecoderMode>,
@@ -151,6 +155,11 @@ impl Hello {
             ));
         }
         self.density_dpi = self.density_dpi.clamp(72, 1000);
+        for d in [&mut self.xdpi, &mut self.ydpi] {
+            if !d.is_finite() || *d < 0.0 || *d > 5000.0 {
+                *d = 0.0;
+            }
+        }
         self.model = clean(&self.model);
         self.name = clean(&self.name);
         if self.codecs.len() > 8 {

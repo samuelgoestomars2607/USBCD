@@ -10,6 +10,7 @@ mod config;
 mod devices;
 mod display;
 mod driver;
+mod edid;
 mod helper;
 mod i18n;
 mod input;

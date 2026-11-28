@@ -84,8 +84,8 @@ SuperDisplay besser bedient. Nicht in der Tabelle ist OpenDisplay, ebenfalls Ope
 ## Sicherheit
 
 * **USBCD läuft ohne Administratorrechte** (Autostart über `HKCU\…\Run`). Was Rechte braucht – den virtuellen
-  Monitor ein-/ausschalten, seinen Modus eintragen, den Lautsprecher benennen –, erledigt der Windows-Dienst
-  **„USBCD Helper“**. Er nimmt über die lokale Leitung `\\.\pipe\USBCD-Helper` nur fest eingebaute Befehle mit
+  Monitor ein-/ausschalten, seinen Modus und seine Größe eintragen, den Lautsprecher benennen –, erledigt der
+  Windows-Dienst **„USBCD Helper“**. Er nimmt über die lokale Leitung `\\.\pipe\USBCD-Helper` nur fest eingebaute Befehle mit
   geprüften Werten an. Keine Pfade, keine Skripte, kein PowerShell. Außerdem prüft er, ob der Aufrufer die
   installierte `USBCD.exe` ist (über ihren Programmpfad). Das hält andere Programme fern, ist aber keine harte
   Grenze gegen Schadsoftware, die schon unter deinem Konto läuft – deshalb können die Befehle nicht mehr, als den
@@ -208,6 +208,10 @@ USBCD läuft als **Symbol im Infobereich der Taskleiste** (ggf. unter ^). Klick 
   installiert ist, gelten als zugelassen. Emulatoren und WLAN-Debugging werden nie angefasst.
 * Bei zugelassenen Geräten öffnet sich die App beim Anstecken automatisch; Windows meldet „Tablet verbunden“.
 * Benachrichtigungen kommen von „USBCD“ mit Logo; Statusmeldungen leise, Fehler mit Ton und „Log öffnen“.
+* **Skalierung:** USBCD meldet Windows die echte Größe des Tablet-Displays (aus der Pixeldichte, die das Tablet
+  kennt). Windows wählt daraus selbst die empfohlene Skalierung, wie bei einem echten Monitor; ändern lässt sie sich
+  wie gewohnt unter *Einstellungen → System → Anzeige*, Windows merkt sich das je Tablet. Meldet ein Tablet
+  unplausible Werte, bleibt es bei 100 % (steht im Log).
 * **Hintergrundbild:** Windows verliert beim Hinzufügen/Entfernen virtueller Monitore gern das Hintergrundbild
   (schwarzer Desktop). USBCD merkt sich vorher das Bild jedes Bildschirms und setzt es danach wieder; der
   Tablet-Monitor bekommt das Bild des Hauptbildschirms. Diashow, Windows-Blickpunkt und einfarbige Hintergründe
@@ -432,8 +436,8 @@ android/    Android-Studio-Projekt (Kotlin, keine Fremdbibliotheken in der App)
             res/values (Englisch), res/values-de (Deutsch), adaptives Icon mit Monochrom-Ebene
 host/       Rust: main (Start, Setup-Befehle), devices (Geräte-Erkennung, App-Installation),
             tray (Menü), session (eine Verbindung), helper (Dienst und Zugang), auth (Anmeldung),
-            vdd, display, driver, video, still (verlustfreie Standbilder), nal, audio, autostart,
-            i18n, config, proto, adb, log, process, state, win (Windows-Bausteine)
+            vdd, edid (Displaygröße für Windows), display, driver, video, still (verlustfreie
+            Standbilder), nal, audio, autostart, i18n, config, proto, adb, log, process, state, win (Windows-Bausteine)
 installer/  Setup bauen.cmd · build-installer.ps1 · USBCD.iss (de/en) · setup-helper.ps1 · diagnose.ps1
             · deps.lock.json (Prüfsummen) · Erklärseiten · THIRD-PARTY.txt
 .github/    Automatische Prüfungen (Tests, clippy, App-Build) und Vorlage für Geräteberichte

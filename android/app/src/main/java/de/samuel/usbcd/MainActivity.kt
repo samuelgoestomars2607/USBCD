@@ -127,8 +127,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         } catch (e: Exception) {
             0L
         }
+        val dm = resources.displayMetrics
         val hello = DisplayInfo.helloJson(
-            mode, resources.displayMetrics.densityDpi, decoders, DisplayInfo.deviceName(this), modes, appVersion,
+            mode, dm.densityDpi, decoders, DisplayInfo.deviceName(this), modes, appVersion, dm.xdpi, dm.ydpi,
         )
         server = StreamServer(
             hello, dec, aud,

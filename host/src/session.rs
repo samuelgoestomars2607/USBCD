@@ -362,7 +362,31 @@ fn run_inner(cfg: &Config, adb: &Adb, serial: &str, launch: bool) -> Result<()> 
     // --- virtueller Monitor ---
     // Hintergrundbilder merken, bevor sich die Anordnung ändert
     crate::wallpaper::remember();
-    if crate::helper::vdd_on(w, h, hz)? {
+    // Echte Größe des Displays: Windows wählt danach selbst die empfohlene Skalierung
+    let size = crate::edid::size_from_dpi(w, h, hello.xdpi, hello.ydpi);
+    match size {
+        Some(s) => crate::log!(
+            "Display des Tablets: {:.1}″ ({}×{} mm) – Windows wählt die Skalierung danach",
+            crate::edid::diagonal_inch(s),
+            s.w,
+            s.h
+        ),
+        None if hello.xdpi > 0.0 => crate::log!(
+            "Größe des Tablet-Displays unplausibel ({:.0}/{:.0} Pixel pro Zoll) – Windows-Skalierung wie bisher",
+            hello.xdpi,
+            hello.ydpi
+        ),
+        None => {}
+    }
+    let changed = match crate::helper::vdd_on(w, h, hz, size) {
+        // älterer Hilfsdienst kennt die Größe noch nicht: ohne sie wie bisher
+        Err(e) if size.is_some() && e.to_string().contains("ungültig") => {
+            crate::log!("Hilfsdienst kennt die Displaygröße nicht ({e}) – ohne sie weiter");
+            crate::helper::vdd_on(w, h, hz, None)?
+        }
+        r => r?,
+    };
+    if changed {
         crate::log!("Virtueller Monitor auf {w}x{h}@{hz} eingestellt, Treiber neu geladen");
     }
     cleanup.display_on = true;

@@ -61,8 +61,24 @@ pub fn offered_modes(w: u32, h: u32, hz: u32) -> Vec<(u32, u32, u32)> {
     modes
 }
 
-/// Trägt genau einen Monitor mit den Auflösungen aus `offered_modes` ein.
-pub fn patch_settings(xml: &str, w: u32, h: u32, hz: u32) -> String {
+/// Setzt eine Option im Abschnitt `<options>` (dort liest der Treiber `CustomEdid`).
+/// Fehlt sie, kommt sie an den Anfang von `<options>`; fehlt auch das, wird es angelegt.
+fn set_option(xml: &str, tag: &str, value: &str) -> String {
+    let open = format!("<{tag}>");
+    if xml.contains(&open) {
+        return replace_section(xml, tag, value);
+    }
+    let line = format!("\n    <{tag}>{value}</{tag}>");
+    if let Some(p) = xml.find("<options>") {
+        let at = p + "<options>".len();
+        return format!("{}{}{}", &xml[..at], line, &xml[at..]);
+    }
+    replace_section(xml, "options", &format!("{line}\n  "))
+}
+
+/// Trägt genau einen Monitor mit den Auflösungen aus `offered_modes` ein. `own_edid`:
+/// eigene Monitor-Beschreibung mit der echten Tablet-Größe laden (`user_edid.bin`).
+pub fn patch_settings(xml: &str, w: u32, h: u32, hz: u32, own_edid: bool) -> String {
     let mut x = replace_section(xml, "monitors", "\n    <count>1</count>\n  ");
 
     let modes = offered_modes(w, h, hz);
@@ -82,12 +98,15 @@ pub fn patch_settings(xml: &str, w: u32, h: u32, hz: u32) -> String {
         g.push_str(&format!("    <g_refresh_rate>{r}</g_refresh_rate>\n"));
     }
     g.push_str("  ");
-    replace_section(&x, "global", &g)
+    x = replace_section(&x, "global", &g);
+    set_option(&x, "CustomEdid", if own_edid { "true" } else { "false" })
 }
 
 /// Fester Ort der Treiber-Einstellungen. Wird nur vom USBCD-Hilfsdienst geschrieben;
 /// der Ordner ist per Setup nur für Administratoren beschreibbar.
 pub const SETTINGS_PATH: &str = r"C:\VirtualDisplayDriver\vdd_settings.xml";
+/// Eigene Monitor-Beschreibung (siehe edid.rs); der Treiber lädt sie bei `CustomEdid`.
+pub const EDID_PATH: &str = r"C:\VirtualDisplayDriver\user_edid.bin";
 
 /// Grenzen für Werte, die vom Tablet kommen.
 pub const MIN_SIDE: u32 = 320;
@@ -118,15 +137,30 @@ fn is_reparse(p: &std::path::Path) -> bool {
     }
 }
 
-/// Schreibt die Einstellungen; liefert true, wenn sich etwas geändert hat.
-pub fn ensure_settings(w: u32, h: u32, hz: u32) -> Result<bool> {
+/// Schreibt die Einstellungen (und mit `size` die Monitor-Beschreibung); liefert true,
+/// wenn sich etwas geändert hat.
+pub fn ensure_settings(w: u32, h: u32, hz: u32, size: Option<crate::edid::SizeMm>) -> Result<bool> {
     if !mode_ok(w, h, hz) {
         bail!("ungültiger Modus {w}x{h}@{hz}");
     }
+    if size.is_some_and(|s| !crate::edid::size_ok(s)) {
+        bail!("ungültige Größe");
+    }
     let path = std::path::Path::new(SETTINGS_PATH);
+    let edid_path = std::path::Path::new(EDID_PATH);
     // Verknüpfungen nie folgen: sonst ließe sich eine fremde Datei überschreiben
-    if path.parent().is_some_and(is_reparse) || is_reparse(path) {
+    if path.parent().is_some_and(is_reparse) || is_reparse(path) || is_reparse(edid_path) {
         bail!("{SETTINGS_PATH}: Verknüpfung statt Datei – abgelehnt");
+    }
+    // erst die Beschreibung, dann die Einstellung, die sie einschaltet
+    let mut edid_changed = false;
+    if let Some(s) = size {
+        let bytes = crate::edid::build(w, h, hz, s);
+        if std::fs::read(edid_path).ok().as_deref() != Some(&bytes[..]) {
+            std::fs::write(edid_path, bytes)
+                .with_context(|| format!("{EDID_PATH} nicht beschreibbar"))?;
+            edid_changed = true;
+        }
     }
     let old = std::fs::read_to_string(path).with_context(|| {
         format!(
@@ -137,9 +171,9 @@ pub fn ensure_settings(w: u32, h: u32, hz: u32) -> Result<bool> {
             )
         )
     })?;
-    let new = patch_settings(&old, w, h, hz);
+    let new = patch_settings(&old, w, h, hz, size.is_some());
     if new == old {
-        return Ok(false);
+        return Ok(edid_changed);
     }
     let backup = path.with_extension("xml.vor-usbcd");
     if !backup.exists() {
@@ -223,8 +257,8 @@ pub fn restart() -> Result<()> {
 }
 
 /// Monitor mit diesem Modus einschalten (Einstellungen schreiben, Treiber ggf. neu laden).
-pub fn turn_on(w: u32, h: u32, hz: u32) -> Result<bool> {
-    let changed = ensure_settings(w, h, hz)?;
+pub fn turn_on(w: u32, h: u32, hz: u32, size: Option<crate::edid::SizeMm>) -> Result<bool> {
+    let changed = ensure_settings(w, h, hz, size)?;
     if changed {
         restart()?;
     } else {
@@ -261,7 +295,7 @@ mod tests {
 
     #[test]
     fn patches_existing() {
-        let x = patch_settings(SAMPLE, 2560, 1600, 120);
+        let x = patch_settings(SAMPLE, 2560, 1600, 120, false);
         assert!(x.contains("<count>1</count>"));
         assert!(!x.contains("<count>3</count>"));
         assert!(x.contains("<width>2560</width>"));
@@ -271,7 +305,7 @@ mod tests {
         assert!(!x.contains("<g_refresh_rate>90</g_refresh_rate>"));
         assert!(x.contains("<friendlyname>default</friendlyname>"));
         // idempotent
-        assert_eq!(patch_settings(&x, 2560, 1600, 120), x);
+        assert_eq!(patch_settings(&x, 2560, 1600, 120, false), x);
     }
 
     #[test]
@@ -319,6 +353,24 @@ mod tests {
     }
 
     #[test]
+    fn own_edid_switch() {
+        let real = "<vdd_settings>\n  <options>\n\t\t<CustomEdid>false</CustomEdid> <!-- Kommentar -->\n\t\t<HardwareCursor>true</HardwareCursor>\n  </options>\n</vdd_settings>\n";
+        let on = patch_settings(real, 2000, 1200, 60, true);
+        assert!(on.contains("<CustomEdid>true</CustomEdid> <!-- Kommentar -->"));
+        assert!(on.contains("<HardwareCursor>true</HardwareCursor>"));
+        assert_eq!(patch_settings(&on, 2000, 1200, 60, true), on);
+        let off = patch_settings(&on, 2000, 1200, 60, false);
+        assert!(off.contains("<CustomEdid>false</CustomEdid>"));
+        // ohne Eintrag: kommt in <options>, ohne <options>: wird angelegt
+        let x = patch_settings("<vdd_settings>\n  <options>\n  </options>\n</vdd_settings>\n", 2000, 1200, 60, true);
+        let o = x.find("<options>").unwrap();
+        assert!(x[o..].find("<CustomEdid>true</CustomEdid>").unwrap() < x[o..].find("</options>").unwrap());
+        let y = patch_settings("<vdd_settings>\n</vdd_settings>\n", 2000, 1200, 60, true);
+        assert!(y.contains("<options>") && y.contains("<CustomEdid>true</CustomEdid>"));
+        assert_eq!(y.matches("<CustomEdid>").count(), 1);
+    }
+
+    #[test]
     fn bounds() {
         assert!(mode_ok(2000, 1200, 60));
         assert!(!mode_ok(2000, 1200, 1000));
@@ -328,7 +380,7 @@ mod tests {
 
     #[test]
     fn inserts_missing_sections() {
-        let x = patch_settings("<vdd_settings>\n</vdd_settings>\n", 1920, 1200, 60);
+        let x = patch_settings("<vdd_settings>\n</vdd_settings>\n", 1920, 1200, 60, false);
         assert!(x.contains("<resolutions>"));
         assert!(x.contains("<monitors>"));
         assert_eq!(x.matches("<g_refresh_rate>").count(), 1);

@@ -179,6 +179,8 @@ object DisplayInfo {
         name: String,
         modes: List<DecoderMode>,
         appVersion: Long,
+        xdpi: Float,
+        ydpi: Float,
     ): JSONObject {
         val (w, h) = landscapeSize(mode)
         val codecs = JSONObject()
@@ -212,6 +214,9 @@ object DisplayInfo {
             .put("height", h)
             .put("refresh", mode.refreshRate.toDouble())
             .put("density_dpi", densityDpi)
+            // echte Pixeldichte: daraus berechnet der PC die Displaygröße für die Windows-Skalierung
+            .put("xdpi", xdpi.toDouble())
+            .put("ydpi", ydpi.toDouble())
             .put("codecs", codecs)
             .put("modes", list)
             .put("app_version", appVersion)

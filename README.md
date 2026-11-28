@@ -84,8 +84,8 @@ better choice. Not in the table is OpenDisplay, also open source, because it
 ## Security
 
 * **USBCD runs without administrator rights** (autostart via `HKCU\…\Run`). The few things that need rights –
-  switching the virtual monitor on/off, setting its mode, naming the speaker – are done by the Windows service
-  **"USBCD Helper"**. Over the local pipe `\\.\pipe\USBCD-Helper` it accepts only fixed, built-in commands with
+  switching the virtual monitor on/off, setting its mode and size, naming the speaker – are done by the Windows
+  service **"USBCD Helper"**. Over the local pipe `\\.\pipe\USBCD-Helper` it accepts only fixed, built-in commands with
   checked values. No paths, no scripts, no PowerShell. It also checks that the caller is the installed `USBCD.exe`
   (by its program path). That keeps other programs out, but is no hard barrier against malware already running
   under your account – which is why the commands can do nothing more than switch the virtual monitor and set up
@@ -206,6 +206,10 @@ USBCD runs as an **icon in the notification area** (possibly under ^). Click it 
   Emulators and wireless debugging are never touched.
 * For allowed devices the app opens automatically when connected; Windows shows "Tablet connected".
 * Notifications come from "USBCD" with its logo; status messages are silent, errors play a sound and offer "Open log".
+* **Scaling:** USBCD tells Windows the real size of the tablet display (from the pixel density the tablet knows).
+  Windows then picks the recommended scaling itself, just like for a real monitor; you can change it as usual under
+  *Settings → System → Display*, and Windows remembers it per tablet. If a tablet reports implausible values, it
+  stays at 100 % (noted in the log).
 * **Wallpaper:** Windows often loses the wallpaper when virtual monitors are added or removed (black desktop). USBCD
   remembers each screen's picture beforehand and sets it again afterwards; the tablet monitor gets the main screen's
   picture. Slideshows, Windows Spotlight and solid-colour backgrounds are left alone.
@@ -425,8 +429,8 @@ android/    Android Studio project (Kotlin, no third-party libraries in the app)
             res/values (English), res/values-de (German), adaptive icon with monochrome layer
 host/       Rust: main (start, setup commands), devices (device detection, app installation),
             tray (menu), session (one connection), helper (service and access), auth (pairing),
-            vdd, display, driver, video, still (lossless still images), nal, audio, autostart,
-            i18n, config, proto, adb, log, process, state, win (Windows building blocks)
+            vdd, edid (display size for Windows), display, driver, video, still (lossless still images),
+            nal, audio, autostart, i18n, config, proto, adb, log, process, state, win (Windows building blocks)
 installer/  Setup bauen.cmd · build-installer.ps1 · USBCD.iss (de/en) · setup-helper.ps1 · diagnose.ps1
             · deps.lock.json (checksums) · info pages · THIRD-PARTY.txt
 .github/    Automatic checks (tests, clippy, app build) and the device report template
