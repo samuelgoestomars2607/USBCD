@@ -1081,6 +1081,12 @@ impl InputReader {
                     crate::proto::T_VOLUME_KEY => crate::audio::volume_key(&p),
                     crate::proto::T_DECODER => on_decoder_report(&p),
                     crate::proto::T_KEY_REQUEST => on_key_request(),
+                    crate::proto::T_SELFTEST => match crate::proto::self_test_lines(&p) {
+                        Some(lines) if !lines.is_empty() => {
+                            crate::log!("Tablet-Selbsttest:\n{}", lines.join("\n"));
+                        }
+                        _ => crate::log!("Tablet-Selbsttest unlesbar ({} Bytes) – ignoriert", p.len()),
+                    },
                     _ => {}
                 }
             }

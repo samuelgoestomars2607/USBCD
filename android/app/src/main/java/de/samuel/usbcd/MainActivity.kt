@@ -61,6 +61,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashLog.install(this)
         Auth.takeFrom(intent)
         // Rest eines abgebrochenen Laufs zurücknehmen; der PC schaltet bei Bedarf neu ein
         dnd = TabletDnd(this).also { it.release() }
@@ -150,6 +151,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             onUnsupported = { runOnUiThread { showUnsupported() } },
             onStill = { data, gen -> showStill(data, gen) },
             onStillHide = { runOnUiThread { hideStill() } },
+            selfTest = { SelfTest.message(applicationContext, decoders) },
+            onSelfTestSent = { CrashLog.clear(applicationContext) },
         ).also { it.start() }
         updateRotation()
         getSystemService(DisplayManager::class.java)?.registerDisplayListener(displayListener, ui)

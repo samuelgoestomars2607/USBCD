@@ -49,5 +49,14 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    testOptions {
+        // Tests laufen auf dem PC ohne Tablet; Android-Aufrufe liefern dort Standardwerte
+        unitTests.isReturnDefaultValues = true
+    }
 }
-// Keine Fremdbibliotheken nötig – nur Android-Framework-APIs.
+
+// Die App selbst braucht keine Fremdbibliotheken – nur Android-Framework-APIs.
+// JUnit nur für die Tests (gradlew test), es landet nicht in der App.
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+}

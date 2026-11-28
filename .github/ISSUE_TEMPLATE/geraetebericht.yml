@@ -53,10 +53,10 @@ body:
   - type: textarea
     id: logline
     attributes:
-      label: Zeile „Tablet:“ aus dem Log / The “Tablet:” line from the log
+      label: Zeile „Tablet:“ und Block „Tablet-Selbsttest“ aus dem Log / The “Tablet:” line and the “Tablet-Selbsttest” block from the log
       description: |
-        Menü → „Einstellungen und Log öffnen“ → usbcd.log. Die Zeile beginnt mit „Tablet:“ und nennt Auflösung und Decoder. Sie enthält keine Seriennummer.
-        Menu → “Open settings and log” → usbcd.log. The line starts with “Tablet:” and lists resolution and decoders. It contains no serial number.
+        Menü → „Einstellungen und Log öffnen“ → usbcd.log. Die Zeile „Tablet:“ nennt Auflösung und Decoder, der Block „Tablet-Selbsttest“ (ab 0.6.21) Ton, Kamera, Stift und einen eventuellen Absturz der App. Beide enthalten keine Seriennummer.
+        Menu → “Open settings and log” → usbcd.log. The “Tablet:” line lists resolution and decoders, the “Tablet-Selbsttest” block (from 0.6.21) sound, camera, pen and a possible app crash. Neither contains a serial number.
       render: text
   - type: textarea
     id: problems

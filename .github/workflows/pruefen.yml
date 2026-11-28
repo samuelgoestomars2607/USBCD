@@ -1,0 +1,50 @@
+# Automatische Prüfungen bei jedem Push auf main und bei Pull Requests.
+# Baut nichts zum Verteilen, braucht keine Geheimnisse und darf das Repository nur lesen.
+# Fremde Bausteine sind mit festem Commit eingetragen (Kommentar = Version), damit sie
+# nicht nachträglich ausgetauscht werden können.
+name: Prüfen
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruefen-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows-Programm (Tests, clippy)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust-Tests (Programm und Webcam-DLL)
+        working-directory: host
+        run: cargo test --locked --workspace
+      - name: clippy
+        working-directory: host
+        run: cargo clippy --locked --workspace --all-targets
+
+  android:
+    name: Tablet-App (Tests, Debug-Build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Tests und Debug-Build
+        working-directory: android
+        # gradle-wrapper.properties prüft die Prüfsumme der geladenen Gradle-Version
+        run: sh ./gradlew --no-daemon testDebugUnitTest assembleDebug

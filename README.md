@@ -110,6 +110,25 @@ better choice. Not in the table is OpenDisplay, also open source, because it
 * **USB debugging** gives the connected PC far-reaching access to the tablet. Choose "Always allow" only on your own
   PCs and remove other authorizations under *Developer options → Revoke USB debugging authorizations*.
 
+### Why USB debugging?
+
+USBCD has to send picture, sound, touch and pen over the USB cable without noticeable delay, and it has to put its
+app on the tablet and keep it up to date. These options were weighed:
+
+| Option | Advantage | Drawback |
+|---|---|---|
+| **adb (USB debugging) – chosen** | Available on every Android tablet from Android 8 on. From Android 10 on, Windows needs no extra driver. The PC can install and update the app itself. Well proven (scrcpy uses adb too). | The developer options have to stay on. Programs already running under your Windows account could use the adb key. |
+| Android Open Accessory | No USB debugging needed. | You have to install the app and keep it up to date yourself. Windows may need its own driver for this mode. Hardly proven. |
+| USB tethering | No USB debugging needed. | The tablet becomes a network adapter for Windows and changes its network. Not every tablet offers it. |
+| Wi-Fi | No cable. | The delay varies – exactly what USBCD is meant to avoid. |
+
+**What USBCD does to keep the risk small:** no network port, the app only listens on `127.0.0.1` and can only be
+reached over the USB cable, both sides authenticate each other (see above), and the secret for that is only handed
+over through the app's adb entry point.
+
+**What remains:** anyone who can already run programs under your Windows account can also control the tablet through
+adb. Tip: turn USB debugging off when you won't need USBCD for a while, and revoke authorizations of other PCs.
+
 ## Privacy
 
 USBCD collects no data and sends nothing to the publisher or anyone else. There is no telemetry, no advertising and
@@ -135,6 +154,8 @@ no account.
 2. Settings → Developer options (on many tablets under *System*) → turn on **USB debugging**.
 3. Samsung with One UI 6 or newer: turn off **Auto Blocker** (Settings > Security and privacy > Auto Blocker).
    While it is on, the tablet blocks commands over USB, so USBCD cannot install or start its app.
+   From One UI 8.5 on, also turn off *Turn on automatically* on the same page, otherwise Auto Blocker comes back
+   after 30 minutes.
 
 ### Install
 1. Download the latest **`USBCD-Setup-<version>.exe`** from [Releases](../../releases/latest) and run it.
@@ -315,8 +336,10 @@ recording and encoding. USBCD gives its transmission priority on its own (`strea
 
 ## Troubleshooting
 
-Everything is in `usbcd.log` (menu → *Open settings and log*). Start menu → **USBCD – Diagnosis** collects all
-important details in `diagnose.txt`. The service and the setup log to `C:\ProgramData\USBCD`.
+Everything is in `usbcd.log` (menu → *Open settings and log*). Every time it connects, the app adds a
+**tablet self-test** there (logged as "Tablet-Selbsttest"): Android version, decoders, sound, camera, pen and – if
+there was one – the app's last crash. Start menu → **USBCD – Diagnosis** collects all important details in
+`diagnose.txt`. The service and the setup log to `C:\ProgramData\USBCD`.
 
 * **"Helper service missing":** run the setup again (*Services* → "USBCD Helper" must be *Running*).
 * **"Security warning: another app … pretends to be USBCD":** check the tablet for unknown apps and restart it.
@@ -341,6 +364,8 @@ important details in `diagnose.txt`. The service and the setup log to `C:\Progra
   happens by itself after 14 days or an app/Android update).
 * **Samsung tablet is not detected or the app does not start:** check whether Auto Blocker is on
   (Settings > Security and privacy > Auto Blocker). It blocks USB commands, so turn it off.
+  If it stops working after about 30 minutes: from One UI 8.5 on, Auto Blocker turns itself back on when
+  *Turn on automatically* is enabled on the same page.
 
 **Uninstall:** *Settings → Apps → USBCD*. Removes program, helper service, monitor device and its driver package,
 autostart, Start menu entries, settings, logs (`%LOCALAPPDATA%\USBCD`, `C:\ProgramData\USBCD`) and
@@ -391,10 +416,12 @@ tablet app** – the script shows a warning. You can also install the tablet app
 
 ```
 docs/       Animations used in this README
-android/    Android Studio project (Kotlin, no third-party libraries)
+android/    Android Studio project (Kotlin, no third-party libraries in the app)
             MainActivity (connection, brightness), LoadingScreen (loading screen), LoaderState,
             Knot, KnotView, LoaderViews (loading animation), Fonts, DisplayInfo, StreamServer,
-            VideoDecoder, AudioPlayer, Proto, Auth
+            VideoDecoder, AudioPlayer (with audio clock drift correction), Proto, Auth, InputForwarder,
+            InputQueue, SelfTest (self-test and last crash for the PC log)
+            src/test: tests without a tablet (gradlew test)
             res/values (English), res/values-de (German), adaptive icon with monochrome layer
 host/       Rust: main (start, setup commands), devices (device detection, app installation),
             tray (menu), session (one connection), helper (service and access), auth (pairing),
@@ -402,6 +429,7 @@ host/       Rust: main (start, setup commands), devices (device detection, app i
             i18n, config, proto, adb, log, process, state, win (Windows building blocks)
 installer/  Setup bauen.cmd · build-installer.ps1 · USBCD.iss (de/en) · setup-helper.ps1 · diagnose.ps1
             · deps.lock.json (checksums) · info pages · THIRD-PARTY.txt
+.github/    Automatic checks (tests, clippy, app build) and the device report template
 ```
 
 ## Contributing

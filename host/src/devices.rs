@@ -126,11 +126,11 @@ fn install_hint(maker: &str, msg: &str, timed_out: bool) -> &'static str {
     } else if msg.contains("UPDATE_INCOMPATIBLE") || msg.contains("SIGNATURES") {
         tr("Die vorhandene USBCD-App passt nicht zu dieser Version. Bitte sie auf dem Tablet deinstallieren und das Tablet neu anstecken.", "The installed USBCD app does not match this version. Please uninstall it on the tablet and reconnect the tablet.")
     } else if timed_out && samsung {
-        tr("Das Tablet hat 5 Minuten lang nicht geantwortet. Bitte nachsehen, ob dort eine Abfrage offen ist, und „Auto Blocker“ ausschalten (Einstellungen → Sicherheit und Datenschutz → Auto Blocker). Danach das Tablet neu anstecken.", "The tablet did not respond for 5 minutes. Please check for an open prompt on it and turn off “Auto Blocker” (Settings → Security and privacy → Auto Blocker). Then reconnect the tablet.")
+        tr("Das Tablet hat 5 Minuten lang nicht geantwortet. Bitte nachsehen, ob dort eine Abfrage offen ist, und „Auto Blocker“ ausschalten (Einstellungen → Sicherheit und Datenschutz → Auto Blocker), dort auch das automatische Wiedereinschalten. Danach das Tablet neu anstecken.", "The tablet did not respond for 5 minutes. Please check for an open prompt on it and turn off “Auto Blocker” (Settings → Security and privacy → Auto Blocker), including “Turn on automatically”. Then reconnect the tablet.")
     } else if timed_out {
         tr("Das Tablet hat 5 Minuten lang nicht geantwortet. Bitte nachsehen, ob dort eine Abfrage offen ist, und das Tablet neu anstecken.", "The tablet did not respond for 5 minutes. Please check for an open prompt on it and reconnect the tablet.")
     } else if (msg.contains("USER_RESTRICTED") || msg.contains("INSTALL_FAILED_ABORTED")) && samsung {
-        tr("Samsung blockiert die Installation. Bitte „Auto Blocker“ ausschalten (Einstellungen → Sicherheit und Datenschutz → Auto Blocker) und das Tablet neu anstecken.", "Samsung blocks the installation. Please turn off “Auto Blocker” (Settings → Security and privacy → Auto Blocker) and reconnect the tablet.")
+        tr("Samsung blockiert die Installation. Bitte „Auto Blocker“ ausschalten (Einstellungen → Sicherheit und Datenschutz → Auto Blocker), dort auch das automatische Wiedereinschalten, und das Tablet neu anstecken.", "Samsung blocks the installation. Please turn off “Auto Blocker” (Settings → Security and privacy → Auto Blocker), including “Turn on automatically”, and reconnect the tablet.")
     } else if msg.contains("USER_RESTRICTED") || msg.contains("INSTALL_FAILED_ABORTED") {
         tr("Das Tablet erlaubt keine Installation über USB. Bitte eine offene Abfrage auf dem Tablet bestätigen und in den Entwickleroptionen „Über USB installieren“ einschalten, falls es die Option gibt. Danach das Tablet neu anstecken.", "The tablet does not allow installing over USB. Please confirm any open prompt on the tablet and turn on “Install via USB” in the developer options if it exists. Then reconnect the tablet.")
     } else {
@@ -251,8 +251,8 @@ pub fn run(cfg: Config) {
                 "nolaunch",
                 tr("Kein Tablet gefunden", "No tablet found"),
                 tr(
-                    "Bitte das Tablet per USB-C anschließen. Beim ersten Mal am Tablet 7× auf „Buildnummer“ tippen und in den Entwickleroptionen „USB-Debugging“ einschalten. Samsung: „Auto Blocker“ ausschalten.",
-                    "Please connect the tablet via USB-C. The first time, tap “Build number” 7 times on the tablet and turn on “USB debugging” in the developer options. Samsung: turn off “Auto Blocker”.",
+                    "Bitte das Tablet per USB-C anschließen. Beim ersten Mal am Tablet 7× auf „Buildnummer“ tippen und in den Entwickleroptionen „USB-Debugging“ einschalten. Samsung: „Auto Blocker“ samt automatischem Wiedereinschalten ausschalten.",
+                    "Please connect the tablet via USB-C. The first time, tap “Build number” 7 times on the tablet and turn on “USB debugging” in the developer options. Samsung: turn off “Auto Blocker” and “Turn on automatically”.",
                 ),
                 Duration::from_secs(5),
             );

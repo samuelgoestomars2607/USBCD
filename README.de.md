@@ -112,6 +112,25 @@ SuperDisplay besser bedient. Nicht in der Tabelle ist OpenDisplay, ebenfalls Ope
   „Immer zulassen“ wählen; fremde Freigaben unter *Entwickleroptionen → USB-Debugging-Autorisierungen aufheben*
   löschen.
 
+### Warum USB-Debugging?
+
+USBCD muss Bild, Ton, Touch und Stift ohne spürbare Verzögerung über das USB-Kabel schicken und seine App selbst
+aufs Tablet bringen und aktuell halten. Dafür wurden diese Wege abgewogen:
+
+| Weg | Vorteil | Nachteil |
+|---|---|---|
+| **adb (USB-Debugging) – gewählt** | Gibt es auf jedem Android-Tablet ab Android 8. Windows braucht ab Android 10 keinen eigenen Treiber. Der PC kann die App selbst installieren und aktualisieren. Lange erprobt (auch scrcpy nutzt adb). | Die Entwickleroptionen müssen an bleiben. Programme, die schon unter deinem Windows-Konto laufen, könnten den adb-Schlüssel nutzen. |
+| Android Open Accessory | Kein USB-Debugging nötig. | Die App muss man selbst installieren und aktuell halten. Windows braucht für diesen Modus womöglich einen eigenen Treiber. Kaum erprobt. |
+| USB-Tethering | Kein USB-Debugging nötig. | Das Tablet wird zur Netzwerkkarte von Windows und ändert dessen Netzwerk. Nicht jedes Tablet bietet es. |
+| WLAN | Kein Kabel. | Die Verzögerung schwankt – genau das soll USBCD vermeiden. |
+
+**Was USBCD tut, um das Risiko klein zu halten:** kein Netzwerk-Port, die App lauscht nur auf `127.0.0.1` und ist
+nur über das USB-Kabel erreichbar, beide Seiten melden sich gegenseitig an (siehe oben), und das Geheimnis dafür
+gibt es nur über den adb-Einstieg der App.
+
+**Was bleibt:** Wer schon Programme unter deinem Windows-Konto ausführen kann, kann über adb auch das Tablet
+steuern. Tipp: USB-Debugging ausschalten, wenn du USBCD länger nicht brauchst, und Freigaben fremder PCs aufheben.
+
 ## Datenschutz
 
 USBCD sammelt keine Daten und schickt nichts an den Herausgeber oder an Dritte. Es gibt keine Telemetrie, keine Werbung und kein
@@ -137,6 +156,8 @@ Konto.
 2. Einstellungen → Entwickleroptionen (bei vielen Tablets unter *System*) → **USB-Debugging** einschalten.
 3. Samsung ab One UI 6: **Auto Blocker** ausschalten (Einstellungen > Sicherheit und Datenschutz > Auto Blocker).
    Solange er an ist, blockiert das Tablet Befehle über USB, und USBCD kann seine App weder installieren noch starten.
+   Ab One UI 8.5 auf derselben Seite auch das automatische Wiedereinschalten ausschalten, sonst ist der Auto Blocker
+   nach 30 Minuten wieder an.
 
 ### Installieren
 1. Die neueste **`USBCD-Setup-<version>.exe`** unter [Releases](../../releases/latest) herunterladen und ausführen.
@@ -321,8 +342,9 @@ Kodierung. USBCD gibt seiner Übertragung selbst Vorrang (`stream_priority`). Au
 
 ## Fehlersuche
 
-Alles steht in `usbcd.log` (Menü → *Einstellungen und Log öffnen*). Startmenü → **USBCD – Diagnose** sammelt alle
-wichtigen Angaben in `diagnose.txt`. Dienst und Setup protokollieren nach `C:\ProgramData\USBCD`.
+Alles steht in `usbcd.log` (Menü → *Einstellungen und Log öffnen*). Bei jedem Verbinden schreibt die App dort
+einen **Tablet-Selbsttest** hinein: Android-Version, Decoder, Ton, Kamera, Stift und – falls es einen gab – den
+letzten Absturz der App. Startmenü → **USBCD – Diagnose** sammelt alle wichtigen Angaben in `diagnose.txt`. Dienst und Setup protokollieren nach `C:\ProgramData\USBCD`.
 
 * **„Hilfsdienst fehlt“:** Setup erneut ausführen (*Dienste* → „USBCD Helper“ muss *Wird ausgeführt* zeigen).
 * **„Sicherheitswarnung: Eine andere App … gibt sich als USBCD aus“:** Unbekannte Apps auf dem Tablet prüfen und
@@ -348,6 +370,8 @@ wichtigen Angaben in `diagnose.txt`. Dienst und Setup protokollieren nach `C:\Pr
   (passiert auch von selbst nach 14 Tagen oder einem App-/Android-Update).
 * **Samsung-Tablet wird nicht erkannt oder die App startet nicht:** Prüfen, ob Auto Blocker an ist
   (Einstellungen > Sicherheit und Datenschutz > Auto Blocker). Er blockiert Befehle über USB, also ausschalten.
+  Geht es nach etwa 30 Minuten plötzlich nicht mehr: Ab One UI 8.5 schaltet er sich von selbst wieder ein, wenn das
+  automatische Wiedereinschalten auf derselben Seite an ist.
 
 **Deinstallieren:** *Einstellungen → Apps → USBCD*. Entfernt Programm, Hilfsdienst, Monitor-Gerät samt
 Treiberpaket, Autostart, Startmenü-Einträge, Einstellungen, Logs (`%LOCALAPPDATA%\USBCD`, `C:\ProgramData\USBCD`)
@@ -399,10 +423,12 @@ Tablet-App** – das Skript warnt dann. Die Tablet-App lässt sich auch direkt �
 
 ```
 docs/       Animationen für diese README
-android/    Android-Studio-Projekt (Kotlin, keine Fremdbibliotheken)
+android/    Android-Studio-Projekt (Kotlin, keine Fremdbibliotheken in der App)
             MainActivity (Verbindung, Helligkeit), LoadingScreen (Ladebildschirm), LoaderState,
             Knot, KnotView, LoaderViews (Lade-Animation), Fonts, DisplayInfo, StreamServer,
-            VideoDecoder, AudioPlayer, Proto, Auth
+            VideoDecoder, AudioPlayer (mit Ausgleich der Ton-Takte), Proto, Auth, InputForwarder,
+            InputQueue, SelfTest (Selbsttest und letzter Absturz fürs PC-Log)
+            src/test: Tests ohne Tablet (gradlew test)
             res/values (Englisch), res/values-de (Deutsch), adaptives Icon mit Monochrom-Ebene
 host/       Rust: main (Start, Setup-Befehle), devices (Geräte-Erkennung, App-Installation),
             tray (Menü), session (eine Verbindung), helper (Dienst und Zugang), auth (Anmeldung),
@@ -410,6 +436,7 @@ host/       Rust: main (Start, Setup-Befehle), devices (Geräte-Erkennung, App-I
             i18n, config, proto, adb, log, process, state, win (Windows-Bausteine)
 installer/  Setup bauen.cmd · build-installer.ps1 · USBCD.iss (de/en) · setup-helper.ps1 · diagnose.ps1
             · deps.lock.json (Prüfsummen) · Erklärseiten · THIRD-PARTY.txt
+.github/    Automatische Prüfungen (Tests, clippy, App-Build) und Vorlage für Geräteberichte
 ```
 
 ## Mitmachen

@@ -18,7 +18,8 @@ SET UP THE TABLET ONCE
 • Tap "Build number" 7 times – on Samsung under Settings → About tablet → Software information,
   on most other tablets under Settings → About tablet
 • Settings → Developer options (often under "System") → turn on "USB debugging"
-• Samsung: Settings → Security and privacy → turn off "Auto Blocker"
+• Samsung: Settings → Security and privacy → turn off "Auto Blocker",
+  from One UI 8.5 on also "Turn on automatically"
 • Connect the tablet and confirm "Allow USB debugging?" with "Always allow from this computer"
 
 The first time you connect the tablet, USBCD asks in a notification whether it should be

@@ -40,6 +40,8 @@ object Proto {
     /** PC → Tablet: verlustfreies Standbild [Breite u32][Höhe u32][Format u8][zlib-RGBA] */
     const val T_STILL = 0x19
     const val STILL_RGBA_ZLIB = 1
+    /** Tablet → PC: Selbsttest nach der Anmeldung (JSON, höchstens 8 KB, nur fürs Log am PC) */
+    const val T_SELFTEST = 0x1A
 
     const val VF_KEY = 1
     const val VF_CONFIG = 2

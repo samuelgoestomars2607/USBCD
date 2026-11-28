@@ -33,6 +33,10 @@ class StreamServer(
     private val onStillHide: () -> Unit = {},
     /** PC meldet: kein Decoder dieses Tablets kann das Bild anzeigen */
     private val onUnsupported: () -> Unit = {},
+    /** Selbsttest für den PC (nach der Anmeldung); null/leer = keiner */
+    private val selfTest: () -> ByteArray? = { null },
+    /** Selbsttest ist beim PC angekommen (z. B. Absturzbericht löschen) */
+    private val onSelfTestSent: () -> Unit = {},
 ) {
     /** Zähler der Videobilder: ein Standbild gilt nur, solange kein neueres kam */
     @Volatile var videoGen = 0L
@@ -130,6 +134,17 @@ class StreamServer(
         Proto.writeFrame(out, Proto.T_HELLO, hello.toString().toByteArray())
         videoOut = out
         try {
+            // Selbsttest nur fürs Log am PC – ein Fehler darin darf die Verbindung nicht stören
+            val report = try {
+                selfTest()
+            } catch (e: Exception) {
+                Log.w(TAG, "Selbsttest", e)
+                null
+            }
+            if (report != null && report.isNotEmpty()) {
+                Proto.writeFrame(out, Proto.T_SELFTEST, report)
+                onSelfTestSent()
+            }
             while (running) {
                 val (type, len) = Proto.readHeader(inp)
                 when (type) {

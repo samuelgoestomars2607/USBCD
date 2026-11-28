@@ -59,6 +59,8 @@ pub const T_DECODER: u8 = 0x17;
 pub const T_KEY_REQUEST: u8 = 0x18;
 /// PC → Tablet: verlustfreies Standbild (siehe still.rs)
 pub const T_STILL: u8 = 0x19;
+/// Tablet → PC: Selbsttest der App nach der Anmeldung (JSON, höchstens 8 KB, nur fürs Log)
+pub const T_SELFTEST: u8 = 0x1A;
 
 pub const VF_KEY: u8 = 1;
 pub const VF_CONFIG: u8 = 2;
@@ -203,8 +205,67 @@ fn clean(s: &str) -> String {
         .to_string()
 }
 
+/// Größte Selbsttest-Nachricht, die angenommen wird (wie `SelfTest.MAX_BYTES` in der App).
+pub const SELFTEST_MAX: usize = 8192;
+
+/// Selbsttest der App → Zeilen fürs Log. Nimmt nur ein JSON-Objekt mit einfachen Werten an;
+/// Schlüssel nur Buchstaben, Ziffern und `_`, Werte ohne Steuerzeichen und gekürzt. Der
+/// Absturzbericht (`absturz`) darf mehrere Zeilen haben.
+pub fn self_test_lines(p: &[u8]) -> Option<Vec<String>> {
+    if p.len() > SELFTEST_MAX {
+        return None;
+    }
+    let v: serde_json::Value = serde_json::from_slice(p).ok()?;
+    let obj = v.as_object()?;
+    let mut out = Vec::new();
+    let mut crash = None;
+    for (k, v) in obj.iter().take(40) {
+        if k.is_empty() || k.len() > 32 || !k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+            continue;
+        }
+        let text = match v {
+            serde_json::Value::String(s) => s.clone(),
+            serde_json::Value::Bool(_) | serde_json::Value::Number(_) => v.to_string(),
+            _ => continue,
+        };
+        if k == "absturz" {
+            crash = Some(text);
+            continue;
+        }
+        let text: String = text.chars().filter(|c| !c.is_control()).take(300).collect();
+        out.push(format!("  {}: {}", k.replace('_', " "), text));
+    }
+    if let Some(c) = crash {
+        out.push("  letzter Absturz der App:".to_string());
+        for line in c.lines().take(20) {
+            let line: String = line.chars().filter(|c| !c.is_control()).take(300).collect();
+            out.push(format!("    {line}"));
+        }
+    }
+    Some(out)
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn self_test_report() {
+        use super::self_test_lines;
+        let j = r#"{"android":"14 (API 34)","decoder_hevc":"c2.x, Hardware","ok":true,
+            "evil key":"x","b\u001b":"y","x":{"verschachtelt":1},
+            "lang":"\u001b[31mrot","absturz":"2026-11-28 · Thread main\njava.lang.X: kaputt\n\tat a.b(C.kt:1)"}"#;
+        let l = self_test_lines(j.as_bytes()).unwrap();
+        assert!(l.contains(&"  android: 14 (API 34)".to_string()));
+        assert!(l.contains(&"  decoder hevc: c2.x, Hardware".to_string()));
+        assert!(l.contains(&"  ok: true".to_string()));
+        assert!(l.iter().all(|x| !x.contains("evil") && !x.contains("verschachtelt")));
+        assert!(l.iter().all(|x| !x.chars().any(char::is_control)));
+        let i = l.iter().position(|x| x.contains("letzter Absturz")).unwrap();
+        assert_eq!(l[i + 2], "    java.lang.X: kaputt");
+        assert!(self_test_lines(b"[1,2]").is_none());
+        assert!(self_test_lines(b"kein json").is_none());
+        assert!(self_test_lines(&vec![b' '; super::SELFTEST_MAX + 1]).is_none());
+    }
+
     use super::*;
 
     #[test]
@@ -309,6 +370,7 @@ pub(crate) mod kotlin_sync {
             ("T_DECODER", T_DECODER),
             ("T_KEY_REQUEST", T_KEY_REQUEST),
             ("T_STILL", T_STILL),
+            ("T_SELFTEST", T_SELFTEST),
             ("VF_KEY", VF_KEY),
             ("VF_CONFIG", VF_CONFIG),
         ];
