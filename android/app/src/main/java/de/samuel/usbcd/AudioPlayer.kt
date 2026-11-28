@@ -12,8 +12,9 @@ import android.util.Log
  * gleicht [Drift] das unhörbar aus (0,5 % schneller oder langsamer, ohne Knacken).
  * Nur nach einem Hänger mit sehr vollem Puffer werden einzelne Häppchen verworfen.
  *
- * Alle Methoden sind synchronisiert: Der Ton-Thread schreibt, der UI-Thread gibt beim
- * Beenden frei – nie gleichzeitig.
+ * Der Ton-Thread schreibt, der UI-Thread gibt beim Beenden frei: release() pausiert erst
+ * (das beendet ein wartendes Schreiben) und gibt die Wiedergabe erst danach frei – nie
+ * während eines Schreibvorgangs.
  */
 class AudioPlayer(@Suppress("unused") private val context: Context) {
     private var track: AudioTrack? = null
@@ -22,74 +23,93 @@ class AudioPlayer(@Suppress("unused") private val context: Context) {
     private var written = 0L
     private val drift = Drift()
 
-    @Synchronized
+    /** schützt die Felder oben */
+    private val lock = Any()
+    /** gehalten, solange ein Stück an AudioTrack geht – freigegeben wird erst danach */
+    private val writing = Any()
+
     fun configure(sampleRate: Int, ch: Int) {
         release()
-        rate = sampleRate
-        channels = if (ch >= 2) 2 else 1
-        val mask = if (channels == 2) AudioFormat.CHANNEL_OUT_STEREO else AudioFormat.CHANNEL_OUT_MONO
-        val minBuf = AudioTrack.getMinBufferSize(rate, mask, AudioFormat.ENCODING_PCM_16BIT)
-        val target = rate * channels * 2 * 40 / 1000 // ~40 ms
-        val t = AudioTrack.Builder()
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build()
-            )
-            .setAudioFormat(
-                AudioFormat.Builder()
-                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                    .setSampleRate(rate)
-                    .setChannelMask(mask)
-                    .build()
-            )
-            .setBufferSizeInBytes(maxOf(minBuf, target))
-            .setTransferMode(AudioTrack.MODE_STREAM)
-            .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
-            .build()
-        t.play()
-        track = t
-        written = 0
-        drift.reset()
+        synchronized(lock) {
+            rate = sampleRate
+            channels = if (ch >= 2) 2 else 1
+            val mask = if (channels == 2) AudioFormat.CHANNEL_OUT_STEREO else AudioFormat.CHANNEL_OUT_MONO
+            val minBuf = AudioTrack.getMinBufferSize(rate, mask, AudioFormat.ENCODING_PCM_16BIT)
+            val target = rate * channels * 2 * 40 / 1000 // ~40 ms
+            val t = AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build()
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(rate)
+                        .setChannelMask(mask)
+                        .build()
+                )
+                .setBufferSizeInBytes(maxOf(minBuf, target))
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+                .build()
+            t.play()
+            track = t
+            written = 0
+            drift.reset()
+        }
 
         // Die Tablet-Lautstärke bleibt, wie der Nutzer sie eingestellt hat
         // (wichtig z. B. mit Kopfhörer am Tablet).
         Log.i(TAG, "Audio: $rate Hz, $channels Kanäle")
     }
 
-    @Synchronized
     fun write(data: ByteArray, len: Int) {
-        val t = track ?: return
-        val frames = len / (2 * channels)
-        if (frames <= 0) return
-        // playbackHeadPosition läuft nach 2^32 Frames (~25 h bei 48 kHz) über – modulo rechnen,
-        // sonst würde nach einem Tag Dauerbetrieb jeder Ton verworfen
-        val played = t.playbackHeadPosition.toLong() and 0xFFFFFFFFL
-        val queued = (written - played) and 0xFFFFFFFFL
-        val queuedMs = queued * 1000 / rate
-        // Notbremse (z. B. nach einem Hänger): zu viel im Puffer → dieses Stück verwerfen
-        if (queuedMs > Drift.HARD_MS) return
-        val out = drift.adjust(data, frames, channels, queuedMs)
-        val n = if (out == null) {
-            t.write(data, 0, frames * channels * 2, AudioTrack.WRITE_BLOCKING)
-        } else {
-            t.write(out, 0, out.size, AudioTrack.WRITE_BLOCKING)
+        synchronized(writing) {
+            val t: AudioTrack
+            val out: ByteArray?
+            val bytes: Int
+            val ch: Int
+            synchronized(lock) {
+                t = track ?: return
+                ch = channels
+                val frames = len / (2 * ch)
+                if (frames <= 0) return
+                // playbackHeadPosition läuft nach 2^32 Frames (~25 h bei 48 kHz) über – modulo
+                // rechnen, sonst würde nach einem Tag Dauerbetrieb jeder Ton verworfen
+                val played = t.playbackHeadPosition.toLong() and 0xFFFFFFFFL
+                val queued = (written - played) and 0xFFFFFFFFL
+                val queuedMs = queued * 1000 / rate
+                // Notbremse (z. B. nach einem Hänger): zu viel im Puffer → dieses Stück verwerfen
+                if (queuedMs > Drift.HARD_MS) return
+                out = drift.adjust(data, frames, ch, queuedMs)
+                bytes = out?.size ?: (frames * ch * 2)
+            }
+            // außerhalb von lock: release() kann so pausieren und damit dieses Warten beenden
+            val n = try {
+                t.write(out ?: data, 0, bytes, AudioTrack.WRITE_BLOCKING)
+            } catch (e: IllegalStateException) {
+                return
+            }
+            if (n > 0) synchronized(lock) { if (track === t) written += n / (2 * ch) }
         }
-        if (n > 0) written += n / (2 * channels)
     }
 
-    @Synchronized
+    /** Darf aus jedem Thread kommen: beendet ein laufendes Schreiben und gibt danach frei. */
     fun release() {
-        track?.let {
+        val t = synchronized(lock) { track.also { track = null } } ?: return
+        try {
+            t.pause()
+            t.flush()
+        } catch (_: Exception) {
+        }
+        synchronized(writing) {
             try {
-                it.pause()
-                it.flush()
-                it.release()
+                t.release()
             } catch (_: Exception) {
             }
         }
-        track = null
     }
 
     companion object {
