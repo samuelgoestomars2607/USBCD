@@ -6,6 +6,8 @@
 
 *English version: [README.md](README.md)*
 
+[![Kaffee spendieren](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/unusual_paper97)
+
 Tablet per USB-C anstecken → Windows bekommt einen **neuen Monitor** mit der nativen Auflösung und der höchsten
 Bildrate des Tablets. Dazu gibt es einen Ausgang **„USBCD Tablet Lautsprecher“**, den du in Windows wählen kannst.
 Beim Abziehen verschwindet der Monitor wieder.
@@ -167,6 +169,8 @@ Konto.
 2. Tablet anstecken und „USB-Debugging zulassen?“ mit **„Immer von diesem Computer zulassen“** bestätigen.
    **Die App wird automatisch auf das Tablet übertragen** und bei neuen Versionen aktualisiert.
 
+Läuft? Dann viel Spaß damit. Wenn du Danke sagen möchtest, kannst du mir [einen Kaffee spendieren](https://buymeacoffee.com/unusual_paper97).
+
 Wer das Setup selbst bauen möchte: siehe [Selbst bauen](#selbst-bauen).
 
 ## Bedienung
@@ -199,6 +203,7 @@ USBCD läuft als **Symbol im Infobereich der Taskleiste** (ggf. unter ^). Klick 
 | Beim Anmelden automatisch starten | Autostart ein/aus |
 | Update auf … installieren | erscheint, sobald es eine neue Version gibt – siehe [Updates](#updates) |
 | Automatisch nach Updates suchen | sieht kurz nach dem Start und danach täglich bei GitHub nach (Standard: an) |
+| USBCD unterstützen | öffnet meine Buy-Me-a-Coffee-Seite im Browser – ganz freiwillig |
 | Über USBCD … | Version, Lizenz und Gewährleistungsausschluss; öffnet auf Wunsch die Lizenztexte |
 | USBCD beenden | |
 
@@ -448,7 +453,7 @@ host/       Rust: main (Start, Setup-Befehle), devices (Geräte-Erkennung, App-I
             Standbilder), nal, audio, autostart, pcinfo, i18n, config, proto, adb, log, process, state, win (Windows-Bausteine)
 installer/  Setup bauen.cmd · build-installer.ps1 · USBCD.iss (de/en) · setup-helper.ps1 · diagnose.ps1
             · deps.lock.json (Prüfsummen) · Erklärseiten · THIRD-PARTY.txt
-.github/    Automatische Prüfungen (Tests, clippy, App-Build) und Vorlage für Geräteberichte
+.github/    Automatische Prüfungen (Tests, clippy, App-Build), Vorlage für Geräteberichte und Spenden-Link
 ```
 
 ## Mitmachen
@@ -457,6 +462,9 @@ Fehler und Ideen gern als [Issue](../../issues). Hast du USBCD mit einem anderen
 [Gerätebericht](../../issues/new?template=geraetebericht.yml) gibt es eine Vorlage. Bei Fehlern hilft die Datei
 `diagnose.txt` (Startmenü → **USBCD – Diagnose**) oder `usbcd.log` – vor dem Hochladen kurz durchsehen, ob etwas Persönliches drinsteht.
 Pull Requests sind willkommen; alle sichtbaren Texte gibt es auf Deutsch und Englisch.
+
+Wenn dir USBCD nützt und du Danke sagen möchtest, kannst du mir [einen Kaffee spendieren](https://buymeacoffee.com/unusual_paper97).
+Ganz freiwillig – Fehlerberichte und Geräteberichte helfen genauso.
 
 ## Lizenz
 

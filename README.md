@@ -6,6 +6,8 @@
 
 *Deutsche Version: [README.de.md](README.de.md)*
 
+[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/unusual_paper97)
+
 Connect the tablet via USB-C → Windows gets a **new monitor** with the tablet's native resolution and highest
 refresh rate. There is also an output **"USBCD Tablet Speakers"** that you can choose in Windows.
 When you unplug the tablet, the monitor disappears again.
@@ -164,6 +166,8 @@ no account.
 2. Connect the tablet and confirm "Allow USB debugging?" with **"Always allow from this computer"**.
    **The app is transferred to the tablet automatically** and updated with new versions.
 
+Working? Have fun with it. If you want to say thanks, you can [buy me a coffee](https://buymeacoffee.com/unusual_paper97).
+
 To build the setup yourself, see [Building from source](#building-from-source).
 
 ## Usage
@@ -196,6 +200,7 @@ USBCD runs as an **icon in the notification area** (possibly under ^). Click it 
 | Start automatically at sign-in | autostart on/off |
 | Install update … | appears as soon as a new version is out – see [Updates](#updates) |
 | Check for updates automatically | checks GitHub shortly after start and then daily (default: on) |
+| Support USBCD | opens my Buy Me a Coffee page in the browser – completely optional |
 | About USBCD … | version, license and warranty disclaimer; opens the license texts if you like |
 | Quit USBCD | |
 
@@ -440,7 +445,7 @@ host/       Rust: main (start, setup commands), devices (device detection, app i
             nal, audio, autostart, pcinfo, i18n, config, proto, adb, log, process, state, win (Windows building blocks)
 installer/  Setup bauen.cmd · build-installer.ps1 · USBCD.iss (de/en) · setup-helper.ps1 · diagnose.ps1
             · deps.lock.json (checksums) · info pages · THIRD-PARTY.txt
-.github/    Automatic checks (tests, clippy, app build) and the device report template
+.github/    Automatic checks (tests, clippy, app build), the device report template and the sponsor link
 ```
 
 ## Contributing
@@ -449,6 +454,9 @@ Bug reports and ideas are welcome as [issues](../../issues). If you tried USBCD 
 template for a [device report](../../issues/new?template=geraetebericht.yml). For bugs, `diagnose.txt` (Start menu →
 **USBCD – Diagnosis**) or `usbcd.log` helps – look through it before uploading in case it contains anything personal.
 Pull requests are welcome; all visible text exists in German and English.
+
+If USBCD is useful to you and you want to say thanks, you can [buy me a coffee](https://buymeacoffee.com/unusual_paper97).
+Completely optional – bug reports and device reports help just as much.
 
 ## License
 

@@ -226,6 +226,9 @@ const ID_DND: usize = 55;
 const ID_VOLKEYS: usize = 56;
 const ID_UPDATE: usize = 57;
 const ID_UPDCHECK: usize = 58;
+/// „USBCD unterstützen“ – öffnet die Spendenseite im Browser
+const ID_SUPPORT: usize = 59;
+const SUPPORT_URL: &str = "https://buymeacoffee.com/unusual_paper97";
 const ID_DEV_BASE: usize = 100; // 100.. → Geräte im Untermenü
 const ID_DEV_NONE: usize = 99;
 const COPYDATA_URI: usize = 0x5553_4244; // "USBD"
@@ -622,6 +625,7 @@ unsafe fn show_menu(hwnd: HWND) {
         &tr("Was ist neu in {v}?", "What's new in {v}?")
             .replace("{v}", env!("CARGO_PKG_VERSION")),
     );
+    append(m, MF_STRING, ID_SUPPORT, tr("USBCD unterstützen", "Support USBCD"));
     append(m, MF_STRING, ID_ABOUT, tr("Über USBCD …", "About USBCD …"));
     append(m, MF_STRING, ID_QUIT, tr("USBCD beenden", "Quit USBCD"));
 
@@ -1032,6 +1036,7 @@ unsafe fn on_command(hwnd: HWND, id: usize) {
         ID_SOUND => open("ms-settings:sound"),
         ID_DISPLAY => open("ms-settings:display"),
         ID_FOLDER => open(&crate::config::data_dir().to_string_lossy()),
+        ID_SUPPORT => open_url(SUPPORT_URL),
         ID_ABOUT => show_about(),
         ID_QUIT => {
             set_shutdown();
