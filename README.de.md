@@ -83,13 +83,14 @@ SuperDisplay besser bedient. Nicht in der Tabelle ist OpenDisplay, ebenfalls Ope
 
 ## Sicherheit
 
-* **USBCD läuft ohne Administratorrechte** (Autostart über `HKCU\…\Run`). Was Rechte braucht – den virtuellen
-  Monitor ein-/ausschalten, seinen Modus und seine Größe eintragen, den Lautsprecher benennen –, erledigt der
-  Windows-Dienst **„USBCD Helper“**. Er nimmt über die lokale Leitung `\\.\pipe\USBCD-Helper` nur fest eingebaute Befehle mit
-  geprüften Werten an. Keine Pfade, keine Skripte, kein PowerShell. Außerdem prüft er, ob der Aufrufer die
-  installierte `USBCD.exe` ist (über ihren Programmpfad). Das hält andere Programme fern, ist aber keine harte
-  Grenze gegen Schadsoftware, die schon unter deinem Konto läuft – deshalb können die Befehle nicht mehr, als den
-  virtuellen Monitor zu schalten und den Tablet-Lautsprecher einzurichten.
+* **USBCD läuft ohne Administratorrechte**, auch der Autostart (eine Aufgabe in der Aufgabenplanung mit deinen
+  normalen Rechten). Was Rechte braucht – den virtuellen Monitor ein-/ausschalten, seinen Modus und seine Größe
+  eintragen, den Lautsprecher benennen –, erledigt der Windows-Dienst **„USBCD Helper“**. Er nimmt über die lokale
+  Leitung `\\.\pipe\USBCD-Helper` nur fest eingebaute Befehle mit geprüften Werten an. Keine Pfade, keine Skripte,
+  kein PowerShell. Außerdem prüft er, ob der Aufrufer die installierte `USBCD.exe` ist (über ihren Programmpfad). Das
+  hält andere Programme fern, ist aber keine harte Grenze gegen Schadsoftware, die schon unter deinem Konto läuft –
+  deshalb können die Befehle nicht mehr, als den virtuellen Monitor zu schalten und den Tablet-Lautsprecher
+  einzurichten.
 * **Gegenseitige Anmeldung PC ↔ Tablet:** Beim Start bekommt die App über adb ein zufälliges Geheimnis
   (nur im Arbeitsspeicher, gültig solange USBCD läuft). Jede Verbindung beginnt mit einem HMAC-SHA256-
   Challenge-Response in beide Richtungen. Eine fremde App, die den USBCD-Anschluss auf dem Tablet belegt,
@@ -211,7 +212,12 @@ USBCD läuft als **Symbol im Infobereich der Taskleiste** (ggf. unter ^). Klick 
 * **Skalierung:** USBCD meldet Windows die echte Größe des Tablet-Displays (aus der Pixeldichte, die das Tablet
   kennt). Windows wählt daraus selbst die empfohlene Skalierung, wie bei einem echten Monitor; ändern lässt sie sich
   wie gewohnt unter *Einstellungen → System → Anzeige*, Windows merkt sich das je Tablet. Meldet ein Tablet
-  unplausible Werte, bleibt es bei 100 % (steht im Log).
+  unplausible Werte, bleibt es bei 100 % (steht im Log). Hat der PC keinen Hardware-Encoder (dann rechnet der
+  Prozessor jedes Bild), empfiehlt Windows die nächstkleinere Auflösung, z. B. 1600 × 960 statt 2000 × 1200 – das
+  läuft flüssiger, das Tablet rechnet hoch. Wählbar bleibt jede Auflösung.
+* **Autostart:** USBCD startet über die Aufgabenplanung direkt bei der Anmeldung. Windows bremst normale
+  Autostart-Programme sonst um rund 10 Sekunden aus. Ein- und ausschalten im Menü; in *Task-Manager → Autostart*
+  taucht USBCD deshalb nicht auf. Klappt die Aufgabe nicht, nimmt USBCD den üblichen Autostart-Eintrag.
 * **Hintergrundbild:** Windows verliert beim Hinzufügen/Entfernen virtueller Monitore gern das Hintergrundbild
   (schwarzer Desktop). USBCD merkt sich vorher das Bild jedes Bildschirms und setzt es danach wieder; der
   Tablet-Monitor bekommt das Bild des Hauptbildschirms. Diashow, Windows-Blickpunkt und einfarbige Hintergründe
@@ -261,8 +267,9 @@ direkt über dem Sperrbildschirm.
 ## Updates
 
 USBCD sieht kurz nach dem Start und danach einmal täglich im GitHub-Projekt nach, ob es eine neue Version gibt.
-Wenn ja, erscheint eine Benachrichtigung mit **Jetzt aktualisieren** und **Diese Version überspringen**. Im Menü
-steht dann **Update auf … installieren** – auch wenn die Benachrichtigung übersprungen wurde.
+Wenn ja, erscheint eine Benachrichtigung mit **Jetzt aktualisieren**, **Was ist neu?** (öffnet die Release-Seite mit allen Änderungen) und
+**Version überspringen**. Im Menü steht dann **Update auf … installieren** – auch wenn die Benachrichtigung
+übersprungen wurde. **Was ist neu in …?** im Menü zeigt die Änderungen der installierten Version.
 
 <p align="center">
   <img src="docs/usbcd-update.gif" width="100%" alt="Update-Hinweis, Download und die Prüfungen, die USBCD vor dem Start des Setups macht">
@@ -305,7 +312,7 @@ steht dann **Update auf … installieren** – auch wenn die Benachrichtigung ü
 | `lossless_stills` | `false` | Standbilder verlustfrei (auch im Menü) |
 | `stream_priority` | `true` | Vorrang für die Bildübertragung: Grafikchip „hoch“, CPU „höher als normal“ für FFmpeg; `false`, falls ein anderes Programm (z. B. ein Spiel oder Parsec) darunter leidet |
 | `update_check` | `true` | Kurz nach dem Start und täglich nach einer neuen Version sehen (auch im Menü) |
-| `update_skip` | `""` | Diese Version nicht mehr per Benachrichtigung anbieten (wird von „Diese Version überspringen“ gesetzt) |
+| `update_skip` | `""` | Diese Version nicht mehr per Benachrichtigung anbieten (wird von „Version überspringen“ gesetzt) |
 
 ## Farbtreue
 
@@ -347,8 +354,9 @@ Kodierung. USBCD gibt seiner Übertragung selbst Vorrang (`stream_priority`). Au
 ## Fehlersuche
 
 Alles steht in `usbcd.log` (Menü → *Einstellungen und Log öffnen*). Bei jedem Verbinden schreibt die App dort
-einen **Tablet-Selbsttest** hinein: Android-Version, Decoder, Ton, Kamera, Stift und – falls es einen gab – den
-letzten Absturz der App. Startmenü → **USBCD – Diagnose** sammelt alle wichtigen Angaben in `diagnose.txt`. Dienst und Setup protokollieren nach `C:\ProgramData\USBCD`.
+einen **Tablet-Selbsttest** hinein: Android-Version, Chip, Decoder, Ton, Kamera, Stift und – falls es einen gab –
+den letzten Absturz der App. Die Zeile **„PC:“** daneben nennt Prozessor, Arbeitsspeicher, Grafikchip, Encoder und
+Akku- oder Netzbetrieb. Startmenü → **USBCD – Diagnose** sammelt alle wichtigen Angaben in `diagnose.txt`. Dienst und Setup protokollieren nach `C:\ProgramData\USBCD`.
 
 * **„Hilfsdienst fehlt“:** Setup erneut ausführen (*Dienste* → „USBCD Helper“ muss *Wird ausgeführt* zeigen).
 * **„Sicherheitswarnung: Eine andere App … gibt sich als USBCD aus“:** Unbekannte Apps auf dem Tablet prüfen und
@@ -437,7 +445,7 @@ android/    Android-Studio-Projekt (Kotlin, keine Fremdbibliotheken in der App)
 host/       Rust: main (Start, Setup-Befehle), devices (Geräte-Erkennung, App-Installation),
             tray (Menü), session (eine Verbindung), helper (Dienst und Zugang), auth (Anmeldung),
             vdd, edid (Displaygröße für Windows), display, driver, video, still (verlustfreie
-            Standbilder), nal, audio, autostart, i18n, config, proto, adb, log, process, state, win (Windows-Bausteine)
+            Standbilder), nal, audio, autostart, pcinfo, i18n, config, proto, adb, log, process, state, win (Windows-Bausteine)
 installer/  Setup bauen.cmd · build-installer.ps1 · USBCD.iss (de/en) · setup-helper.ps1 · diagnose.ps1
             · deps.lock.json (Prüfsummen) · Erklärseiten · THIRD-PARTY.txt
 .github/    Automatische Prüfungen (Tests, clippy, App-Build) und Vorlage für Geräteberichte

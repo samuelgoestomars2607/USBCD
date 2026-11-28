@@ -129,7 +129,7 @@ pub struct Config {
     /// Täglich bei GitHub nach einer neuen USBCD-Version sehen (Menü „Automatisch nach
     /// Updates suchen“). Installiert wird nur nach Klick und nur mit gültiger Signatur.
     pub update_check: bool,
-    /// Diese Version nicht mehr per Benachrichtigung anbieten („Diese Version überspringen“);
+    /// Diese Version nicht mehr per Benachrichtigung anbieten („Version überspringen“);
     /// im Menü bleibt das Update trotzdem wählbar.
     pub update_skip: String,
     /// Nur zum Testen (steht nicht in usbcd.toml, solange 0): so viele Übertragungsstufen

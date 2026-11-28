@@ -159,6 +159,8 @@ Root: HKLM64; Subkey: "Software\Classes\CLSID\{{CE63EC35-A188-4E54-8E6F-8F3C01EF
 
 [UninstallRun]
 Filename: "{app}\{#HostExe}"; Parameters: "--uninstall-service"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveService"
+; Autostart-Aufgaben in der Aufgabenplanung (je Nutzer eine) entfernen
+Filename: "{app}\{#HostExe}"; Parameters: "--remove-autostart-tasks"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveAutostart"
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM {#HostExe}"; Flags: runhidden; RunOnceId: "KillHost"
 ; Kameradienst gibt usbcd_cam.dll frei (startet bei Bedarf von selbst wieder)
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -Command ""Stop-Service -Name FrameServer -Force -ErrorAction SilentlyContinue"""; Flags: runhidden waituntilterminated; RunOnceId: "UnloadCamera"

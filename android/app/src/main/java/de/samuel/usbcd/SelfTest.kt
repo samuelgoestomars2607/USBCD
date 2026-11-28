@@ -41,6 +41,15 @@ object SelfTest {
         }
         check("android") { "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})" }
         check("hersteller") { Build.MANUFACTURER }
+        // Chip als interne Modellnummer (z. B. „Samsung S5E8825“ = Exynos 1280,
+        // „QTI SM7125“ = Snapdragon 720G); Android liefert keinen Verkaufsnamen
+        check("chip") {
+            if (Build.VERSION.SDK_INT >= 31 && Build.SOC_MODEL != Build.UNKNOWN) {
+                "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}"
+            } else {
+                "Hardware ${Build.HARDWARE}, Platine ${Build.BOARD}"
+            }
+        }
         check("arbeitsspeicher") {
             val mi = ActivityManager.MemoryInfo()
             val am = ctx.getSystemService(ActivityManager::class.java)

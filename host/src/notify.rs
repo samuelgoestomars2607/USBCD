@@ -308,6 +308,8 @@ pub enum Action {
     UpdateInstall(String),
     /// diese Version nicht mehr per Benachrichtigung anbieten
     UpdateSkip(String),
+    /// Release-Seite dieser Version öffnen („Was ist neu?“)
+    UpdateNotes(String),
 }
 
 /// Erlaubte Zeichen einer adb-Seriennummer.
@@ -351,6 +353,9 @@ pub fn parse_uri(uri: &str, expected_nonce: &str) -> Option<Action> {
             }
             ("skip", Some(v)) if crate::update::valid_version(v) => {
                 Some(Action::UpdateSkip(v.into()))
+            }
+            ("notes", Some(v)) if crate::update::valid_version(v) => {
+                Some(Action::UpdateNotes(v.into()))
             }
             _ => None,
         },
@@ -476,6 +481,14 @@ mod tests {
         assert_eq!(
             parse_uri("usbcd:update?act=skip&v=0.6.15&n=abc", "abc"),
             Some(Action::UpdateSkip("0.6.15".into()))
+        );
+        assert_eq!(
+            parse_uri("usbcd:update?act=notes&v=0.6.22&n=abc", "abc"),
+            Some(Action::UpdateNotes("0.6.22".into()))
+        );
+        assert_eq!(
+            parse_uri("usbcd:update?act=notes&v=x/../evil&n=abc", "abc"),
+            None
         );
         assert_eq!(
             parse_uri("usbcd:update?act=install&v=0.6.15&n=x", "abc"),

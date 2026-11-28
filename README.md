@@ -83,13 +83,13 @@ better choice. Not in the table is OpenDisplay, also open source, because it
 
 ## Security
 
-* **USBCD runs without administrator rights** (autostart via `HKCU\…\Run`). The few things that need rights –
-  switching the virtual monitor on/off, setting its mode and size, naming the speaker – are done by the Windows
-  service **"USBCD Helper"**. Over the local pipe `\\.\pipe\USBCD-Helper` it accepts only fixed, built-in commands with
-  checked values. No paths, no scripts, no PowerShell. It also checks that the caller is the installed `USBCD.exe`
-  (by its program path). That keeps other programs out, but is no hard barrier against malware already running
-  under your account – which is why the commands can do nothing more than switch the virtual monitor and set up
-  the tablet speaker.
+* **USBCD runs without administrator rights**, including autostart (a Task Scheduler task with your normal rights).
+  The few things that need rights – switching the virtual monitor on/off, setting its mode and size, naming the
+  speaker – are done by the Windows service **"USBCD Helper"**. Over the local pipe `\\.\pipe\USBCD-Helper` it
+  accepts only fixed, built-in commands with checked values. No paths, no scripts, no PowerShell. It also checks that
+  the caller is the installed `USBCD.exe` (by its program path). That keeps other programs out, but is no hard
+  barrier against malware already running under your account – which is why the commands can do nothing more than
+  switch the virtual monitor and set up the tablet speaker.
 * **Mutual sign-in PC ↔ tablet:** on launch the app receives a random secret via adb (kept in memory only, valid
   while USBCD runs). Every connection starts with an HMAC-SHA256 challenge-response in both directions. Another app
   occupying the USBCD port on the tablet therefore gets no picture, and nobody can feed the app a fake picture.
@@ -209,7 +209,12 @@ USBCD runs as an **icon in the notification area** (possibly under ^). Click it 
 * **Scaling:** USBCD tells Windows the real size of the tablet display (from the pixel density the tablet knows).
   Windows then picks the recommended scaling itself, just like for a real monitor; you can change it as usual under
   *Settings → System → Display*, and Windows remembers it per tablet. If a tablet reports implausible values, it
-  stays at 100 % (noted in the log).
+  stays at 100 % (noted in the log). If the PC has no hardware encoder (the processor then computes every frame),
+  Windows recommends the next smaller resolution, e.g. 1600 × 960 instead of 2000 × 1200 – that runs more smoothly,
+  and the tablet scales it up. Every resolution stays available.
+* **Autostart:** USBCD starts via Task Scheduler right at sign-in. Windows otherwise holds back regular startup
+  apps by about 10 seconds. Turn it on and off in the menu; that's why USBCD doesn't show up under
+  *Task Manager → Startup apps*. If the task can't be created, USBCD uses the usual startup entry.
 * **Wallpaper:** Windows often loses the wallpaper when virtual monitors are added or removed (black desktop). USBCD
   remembers each screen's picture beforehand and sets it again afterwards; the tablet monitor gets the main screen's
   picture. Slideshows, Windows Spotlight and solid-colour backgrounds are left alone.
@@ -255,8 +260,9 @@ windows stay where they are. If the tablet has a screen lock, USBCD still appear
 ## Updates
 
 Shortly after starting and then once a day, USBCD checks the GitHub project for a new version. If there is one, a
-notification offers **Update now** and **Skip this version**. The menu then shows **Install update …** – even if
-the notification was skipped.
+notification offers **Update now**, **What's new?** (opens the release page with all changes) and **Skip version**.
+The menu then shows **Install update …** – even if the notification was skipped. **What's new in …?** in the menu
+shows the changes of the installed version.
 
 <p align="center">
   <img src="docs/usbcd-update.gif" width="100%" alt="Update notification, download, and the checks USBCD runs before the setup starts">
@@ -299,7 +305,7 @@ the notification was skipped.
 | `lossless_stills` | `false` | lossless still images (also in the menu) |
 | `stream_priority` | `true` | priority for the picture transmission: GPU "high", CPU "above normal" for FFmpeg; `false` if another program (e.g. a game or Parsec) suffers from it |
 | `update_check` | `true` | check for a new version shortly after start and daily (also in the menu) |
-| `update_skip` | `""` | don't offer this version by notification anymore (set by "Skip this version") |
+| `update_skip` | `""` | don't offer this version by notification anymore (set by "Skip version") |
 
 ## Colour accuracy
 
@@ -341,8 +347,9 @@ recording and encoding. USBCD gives its transmission priority on its own (`strea
 ## Troubleshooting
 
 Everything is in `usbcd.log` (menu → *Open settings and log*). Every time it connects, the app adds a
-**tablet self-test** there (logged as "Tablet-Selbsttest"): Android version, decoders, sound, camera, pen and – if
-there was one – the app's last crash. Start menu → **USBCD – Diagnosis** collects all important details in
+**tablet self-test** there (logged as "Tablet-Selbsttest"): Android version, chip, decoders, sound, camera, pen and
+– if there was one – the app's last crash. The **"PC:"** line next to it lists processor, memory, graphics chip,
+encoder and battery or mains power. Start menu → **USBCD – Diagnosis** collects all important details in
 `diagnose.txt`. The service and the setup log to `C:\ProgramData\USBCD`.
 
 * **"Helper service missing":** run the setup again (*Services* → "USBCD Helper" must be *Running*).
@@ -430,7 +437,7 @@ android/    Android Studio project (Kotlin, no third-party libraries in the app)
 host/       Rust: main (start, setup commands), devices (device detection, app installation),
             tray (menu), session (one connection), helper (service and access), auth (pairing),
             vdd, edid (display size for Windows), display, driver, video, still (lossless still images),
-            nal, audio, autostart, i18n, config, proto, adb, log, process, state, win (Windows building blocks)
+            nal, audio, autostart, pcinfo, i18n, config, proto, adb, log, process, state, win (Windows building blocks)
 installer/  Setup bauen.cmd · build-installer.ps1 · USBCD.iss (de/en) · setup-helper.ps1 · diagnose.ps1
             · deps.lock.json (checksums) · info pages · THIRD-PARTY.txt
 .github/    Automatic checks (tests, clippy, app build) and the device report template

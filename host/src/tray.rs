@@ -42,6 +42,10 @@ const ID_FOLDER: usize = 4;
 const ID_QUIT: usize = 5;
 const ID_LAUNCH: usize = 6;
 const ID_ABOUT: usize = 7;
+/// „Was ist neu in <installierte Version>?“
+const ID_NOTES: usize = 8;
+/// „Was ist neu in <verfügbares Update>?“
+const ID_NOTES_NEW: usize = 9;
 
 static HWND_G: AtomicUsize = AtomicUsize::new(0);
 static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
@@ -175,6 +179,13 @@ fn show_about() {
         }
         OPEN.store(false, Ordering::SeqCst);
     });
+}
+
+/// Webseite im Browser öffnen – nur https-Adressen.
+pub fn open_url(url: &str) {
+    if url.starts_with("https://") && !url.chars().any(|c| c.is_whitespace() || c == '"') {
+        open(url);
+    }
 }
 
 fn open(target: &str) {
@@ -446,6 +457,12 @@ unsafe fn show_menu(hwnd: HWND) {
             ID_UPDATE,
             &tr("Update auf {v} installieren …", "Install update {v} …").replace("{v}", &r.version),
         );
+        append(
+            m,
+            MF_STRING,
+            ID_NOTES_NEW,
+            &tr("Was ist neu in {v}?", "What's new in {v}?").replace("{v}", &r.version),
+        );
     }
     append(m, MF_SEPARATOR, 0, "");
     append(
@@ -598,6 +615,13 @@ unsafe fn show_menu(hwnd: HWND) {
         ),
     );
     append(m, MF_SEPARATOR, 0, "");
+    append(
+        m,
+        MF_STRING,
+        ID_NOTES,
+        &tr("Was ist neu in {v}?", "What's new in {v}?")
+            .replace("{v}", env!("CARGO_PKG_VERSION")),
+    );
     append(m, MF_STRING, ID_ABOUT, tr("Über USBCD …", "About USBCD …"));
     append(m, MF_STRING, ID_QUIT, tr("USBCD beenden", "Quit USBCD"));
 
@@ -995,6 +1019,16 @@ unsafe fn on_command(hwnd: HWND, id: usize) {
                 crate::update::install(&r.version);
             }
         }
+        ID_NOTES_NEW => {
+            if let Some(r) = crate::update::available() {
+                open_url(&r.page);
+            }
+        }
+        ID_NOTES => {
+            if let Some(p) = crate::update::notes_page(env!("CARGO_PKG_VERSION")) {
+                open_url(&p);
+            }
+        }
         ID_SOUND => open("ms-settings:sound"),
         ID_DISPLAY => open("ms-settings:display"),
         ID_FOLDER => open(&crate::config::data_dir().to_string_lossy()),
@@ -1116,6 +1150,7 @@ fn handle_uri(uri: &str) {
             set_device(&s, &name, false);
         }
         Some(Action::UpdateInstall(v)) => crate::update::install(&v),
+        Some(Action::UpdateNotes(v)) => crate::update::open_notes(&v),
         Some(Action::UpdateSkip(v)) => {
             crate::log!("Update {v}: wird nicht mehr per Benachrichtigung angeboten");
             crate::config::update(|c| c.update_skip = v);

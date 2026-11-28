@@ -2,7 +2,7 @@
 //!
 //! Ablauf: kurz nach dem Start und danach täglich fragt USBCD bei GitHub nach dem neuesten
 //! Release (ohne Pre-releases). Ist es neuer, erscheint eine Benachrichtigung („Jetzt
-//! aktualisieren“ / „Diese Version überspringen“) und im Menü „Update auf … installieren“.
+//! aktualisieren“ / „Was ist neu?“ / „Version überspringen“) und im Menü „Update auf … installieren“.
 //!
 //! Sicherheit:
 //! * Zu jedem Setup gehört eine Signaturdatei `USBCD-Setup-<v>.exe.sig`. Sie enthält Version,
@@ -593,6 +593,11 @@ fn check() {
     if let Ok(mut g) = NOTIFIED.lock() {
         *g = r.version.clone();
     }
+    show_available(&r, false);
+}
+
+/// Meldung „Update verfügbar“ mit „Jetzt aktualisieren“, „Was ist neu?“ und „Überspringen“.
+fn show_available(r: &Release, silent: bool) {
     let v = &r.version;
     crate::notify::show(crate::notify::Toast {
         title: tr("USBCD-Update verfügbar", "USBCD update available").to_string(),
@@ -608,13 +613,35 @@ fn check() {
                 format!("update?act=install&v={v}"),
             ),
             (
-                tr("Diese Version überspringen", "Skip this version").to_string(),
+                tr("Was ist neu?", "What's new?").to_string(),
+                format!("update?act=notes&v={v}"),
+            ),
+            (
+                tr("Version überspringen", "Skip version").to_string(),
                 format!("update?act=skip&v={v}"),
             ),
         ],
-        silent: false,
+        silent,
         long: true,
     });
+}
+
+/// Release-Seite einer Version auf GitHub (nur gültige Versionsnummern).
+pub fn notes_page(version: &str) -> Option<String> {
+    valid_version(version).then(|| format!("{PAGE_PREFIX}tag/v{version}"))
+}
+
+/// „Was ist neu?“ in der Meldung: Release-Seite öffnen. Ein Klick schließt die Meldung –
+/// deshalb erscheint sie danach still noch einmal, damit „Jetzt aktualisieren“ erreichbar
+/// bleibt.
+pub fn open_notes(version: &str) {
+    let Some(r) = available().filter(|r| r.version == version) else {
+        crate::log!("Updates: „Was ist neu?“ für {version} – kein solches Update bekannt");
+        return;
+    };
+    // `page` ist beim Lesen geprüft (beginnt mit PAGE_PREFIX)
+    crate::tray::open_url(&r.page);
+    show_available(&r, true);
 }
 
 // ------------------------------------------------------------ Installieren
@@ -883,6 +910,11 @@ mod tests {
         ))
         .unwrap()
         .page;
+        assert_eq!(
+            notes_page("0.6.22").as_deref(),
+            Some("https://github.com/samuelgoestomars2607/USBCD/releases/tag/v0.6.22")
+        );
+        assert_eq!(notes_page("0.6.22/../../x"), None);
         assert!(page.starts_with(PAGE_PREFIX));
     }
 

@@ -378,11 +378,22 @@ fn run_inner(cfg: &Config, adb: &Adb, serial: &str, launch: bool) -> Result<()> 
         ),
         None => {}
     }
-    let changed = match crate::helper::vdd_on(w, h, hz, size) {
-        // älterer Hilfsdienst kennt die Größe noch nicht: ohne sie wie bisher
+    // Ohne Hardware-Encoder rechnet der Prozessor jedes Bild: Windows empfiehlt dann die
+    // nächstkleinere Auflösung (das Tablet rechnet hoch). Wählbar bleibt alles.
+    let pc = crate::pcinfo::read(cfg);
+    crate::log!("{}", crate::pcinfo::line(&pc));
+    let light = size.is_some() && pc.encoder == Encoder::Software;
+    if light {
+        let (lw, lh) = crate::vdd::light_mode(w, h, hz);
+        crate::log!(
+            "Kein Hardware-Encoder – Windows empfiehlt {lw}x{lh} statt {w}x{h} (flüssiger, das Tablet rechnet hoch)"
+        );
+    }
+    let changed = match crate::helper::vdd_on(w, h, hz, size, light) {
+        // älterer Hilfsdienst kennt Größe bzw. Empfehlung noch nicht: ohne sie weiter
         Err(e) if size.is_some() && e.to_string().contains("ungültig") => {
             crate::log!("Hilfsdienst kennt die Displaygröße nicht ({e}) – ohne sie weiter");
-            crate::helper::vdd_on(w, h, hz, None)?
+            crate::helper::vdd_on(w, h, hz, None, false)?
         }
         r => r?,
     };

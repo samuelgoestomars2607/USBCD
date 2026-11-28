@@ -1007,7 +1007,7 @@ mod tests {
         let h = header();
         assert!(header_ok(&h));
         let mut bad = h;
-        bad[4] = 0;
+        bad[4] ^= 0xFF; // Breite verfälschen (niedrigstes Byte von 1280 ist schon 0)
         assert!(!header_ok(&bad));
     }
 

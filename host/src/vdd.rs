@@ -137,9 +137,24 @@ fn is_reparse(p: &std::path::Path) -> bool {
     }
 }
 
+/// Auflösung, die Windows bei `light` empfiehlt: die nächstkleinere der angebotenen
+/// (rund 80 %), das Tablet rechnet hoch.
+pub fn light_mode(w: u32, h: u32, hz: u32) -> (u32, u32) {
+    offered_modes(w, h, hz)
+        .get(1)
+        .map_or((w, h), |&(mw, mh, _)| (mw, mh))
+}
+
 /// Schreibt die Einstellungen (und mit `size` die Monitor-Beschreibung); liefert true,
-/// wenn sich etwas geändert hat.
-pub fn ensure_settings(w: u32, h: u32, hz: u32, size: Option<crate::edid::SizeMm>) -> Result<bool> {
+/// wenn sich etwas geändert hat. `light`: kleinere Auflösung empfehlen (kein
+/// Hardware-Encoder – der Prozessor rechnet jedes Bild).
+pub fn ensure_settings(
+    w: u32,
+    h: u32,
+    hz: u32,
+    size: Option<crate::edid::SizeMm>,
+    light: bool,
+) -> Result<bool> {
     if !mode_ok(w, h, hz) {
         bail!("ungültiger Modus {w}x{h}@{hz}");
     }
@@ -155,7 +170,8 @@ pub fn ensure_settings(w: u32, h: u32, hz: u32, size: Option<crate::edid::SizeMm
     // erst die Beschreibung, dann die Einstellung, die sie einschaltet
     let mut edid_changed = false;
     if let Some(s) = size {
-        let bytes = crate::edid::build(w, h, hz, s);
+        let pref = if light { light_mode(w, h, hz) } else { (w, h) };
+        let bytes = crate::edid::build(w, h, hz, s, pref);
         if std::fs::read(edid_path).ok().as_deref() != Some(&bytes[..]) {
             std::fs::write(edid_path, bytes)
                 .with_context(|| format!("{EDID_PATH} nicht beschreibbar"))?;
@@ -257,8 +273,14 @@ pub fn restart() -> Result<()> {
 }
 
 /// Monitor mit diesem Modus einschalten (Einstellungen schreiben, Treiber ggf. neu laden).
-pub fn turn_on(w: u32, h: u32, hz: u32, size: Option<crate::edid::SizeMm>) -> Result<bool> {
-    let changed = ensure_settings(w, h, hz, size)?;
+pub fn turn_on(
+    w: u32,
+    h: u32,
+    hz: u32,
+    size: Option<crate::edid::SizeMm>,
+    light: bool,
+) -> Result<bool> {
+    let changed = ensure_settings(w, h, hz, size, light)?;
     if changed {
         restart()?;
     } else {
@@ -270,6 +292,13 @@ pub fn turn_on(w: u32, h: u32, hz: u32, size: Option<crate::edid::SizeMm>) -> Re
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lighter_mode() {
+        assert_eq!(light_mode(2000, 1200, 60), (1600, 960));
+        let (w, h) = light_mode(2560, 1600, 120);
+        assert!(w < 2560 && h < 1600 && w * 1600 == h * 2560);
+    }
 
     const SAMPLE: &str = "<?xml version='1.0' encoding='utf-8'?>
 <vdd_settings>

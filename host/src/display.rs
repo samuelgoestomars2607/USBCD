@@ -44,6 +44,19 @@ fn enum_adapter(i: u32) -> Option<DISPLAY_DEVICEW> {
     }
 }
 
+/// Namen der Grafikchips (für das Log), ohne virtuelle Anzeigen (USBCD, Parsec …).
+pub fn adapter_names() -> Vec<String> {
+    let mut v: Vec<String> = Vec::new();
+    for i in 0..64 {
+        let Some(a) = enum_adapter(i) else { break };
+        let n = from_wide(&a.DeviceString).trim().to_string();
+        if !n.is_empty() && !n.to_lowercase().contains("virtual") && !v.contains(&n) {
+            v.push(n);
+        }
+    }
+    v
+}
+
 fn monitors_of(adapter: &[u16]) -> Vec<DISPLAY_DEVICEW> {
     let mut v = Vec::new();
     let name = wide(&from_wide(adapter));

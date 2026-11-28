@@ -5,9 +5,10 @@
 //! mit geprüften Werten (keine Pfade, keine Programmaufrufe, keine Skripte):
 //!
 //!   ping
-//!   vdd-on <breite> <höhe> <hz> [<mm breit> <mm hoch>]
+//!   vdd-on <breite> <höhe> <hz> [<mm breit> <mm hoch> [light]]
 //!                                   virtuellen Monitor mit diesem Modus einschalten; mit
-//!                                   Größe meldet er Windows die echten Tablet-Maße
+//!                                   Größe meldet er Windows die echten Tablet-Maße, mit
+//!                                   „light“ empfiehlt er die nächstkleinere Auflösung
 //!   vdd-off                         virtuellen Monitor ausschalten
 //!   speaker-prepare <0|1> [name]    Tablet-Lautsprecher benennen, Mehrkanal-Variante
 //!                                   und ggf. „CABLE Output“ ausblenden
@@ -75,6 +76,8 @@ pub enum Cmd {
         h: u32,
         hz: u32,
         size: Option<crate::edid::SizeMm>,
+        /// kleinere Auflösung empfehlen (kein Hardware-Encoder)
+        light: bool,
     },
     VddOff,
     Speaker { hide_output: bool, name: String },
@@ -123,10 +126,15 @@ pub fn parse(line: &str) -> Result<Cmd, String> {
                 }
                 _ => return Err(format!("ungültiger Modus {rest}")),
             };
+            let light = match a.next() {
+                None => false,
+                Some("light") if size.is_some() => true,
+                Some(_) => return Err(format!("ungültiger Modus {rest}")),
+            };
             if a.next().is_some() {
                 return Err(format!("ungültiger Modus {rest}"));
             }
-            Ok(Cmd::VddOn { w, h, hz, size })
+            Ok(Cmd::VddOn { w, h, hz, size, light })
         }
         "speaker-prepare" => {
             let (flag, name) = rest.split_once(' ').unwrap_or((rest, ""));
@@ -150,12 +158,24 @@ pub fn parse(line: &str) -> Result<Cmd, String> {
 fn execute(cmd: Cmd) -> Result<String> {
     match cmd {
         Cmd::Ping => Ok(env!("CARGO_PKG_VERSION").into()),
-        Cmd::VddOn { w, h, hz, size } => {
-            let changed = crate::vdd::turn_on(w, h, hz, size)?;
+        Cmd::VddOn {
+            w,
+            h,
+            hz,
+            size,
+            light,
+        } => {
+            let changed = crate::vdd::turn_on(w, h, hz, size, light)?;
             if changed {
                 let mm = size.map_or(String::new(), |s| format!(", {}×{} mm", s.w, s.h));
+                let rec = if light {
+                    let (lw, lh) = crate::vdd::light_mode(w, h, hz);
+                    format!(", empfohlen {lw}x{lh}")
+                } else {
+                    String::new()
+                };
                 crate::log!(
-                    "Virtueller Monitor: Modus {w}x{h}@{hz}{mm} eingetragen, Treiber neu geladen"
+                    "Virtueller Monitor: Modus {w}x{h}@{hz}{mm}{rec} eingetragen, Treiber neu geladen"
                 );
             }
             Ok(if changed { "changed" } else { "unchanged" }.into())
@@ -344,8 +364,15 @@ pub fn call(cmd: &str) -> Result<String> {
     }
 }
 
-pub fn vdd_on(w: u32, h: u32, hz: u32, size: Option<crate::edid::SizeMm>) -> Result<bool> {
+pub fn vdd_on(
+    w: u32,
+    h: u32,
+    hz: u32,
+    size: Option<crate::edid::SizeMm>,
+    light: bool,
+) -> Result<bool> {
     let cmd = match size {
+        Some(s) if light => format!("vdd-on {w} {h} {hz} {} {} light", s.w, s.h),
         Some(s) => format!("vdd-on {w} {h} {hz} {} {}", s.w, s.h),
         None => format!("vdd-on {w} {h} {hz}"),
     };
@@ -707,7 +734,8 @@ mod tests {
                 w: 2000,
                 h: 1200,
                 hz: 60,
-                size: None
+                size: None,
+                light: false
             })
         );
         assert_eq!(
@@ -716,9 +744,23 @@ mod tests {
                 w: 2000,
                 h: 1200,
                 hz: 60,
-                size: Some(crate::edid::SizeMm { w: 227, h: 136 })
+                size: Some(crate::edid::SizeMm { w: 227, h: 136 }),
+                light: false
             })
         );
+        assert_eq!(
+            parse("vdd-on 2000 1200 60 227 136 light"),
+            Ok(Cmd::VddOn {
+                w: 2000,
+                h: 1200,
+                hz: 60,
+                size: Some(crate::edid::SizeMm { w: 227, h: 136 }),
+                light: true
+            })
+        );
+        assert!(parse("vdd-on 2000 1200 60 light").is_err());
+        assert!(parse("vdd-on 2000 1200 60 227 136 light light").is_err());
+        assert!(parse("vdd-on 2000 1200 60 227 136 Light").is_err());
         assert!(parse("vdd-on 2000 1200 60 x").is_err());
         assert!(parse("vdd-on 2000 1200 60 227").is_err());
         assert!(parse("vdd-on 2000 1200 60 227 136 1").is_err());

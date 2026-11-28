@@ -116,7 +116,9 @@ fn text(tag: u8, s: &str) -> [u8; 18] {
 /// EDID für das Tablet: Name „USBCD Tablet“, echte Größe, native Auflösung als bevorzugte.
 /// Die Seriennummer leitet sich aus Auflösung und Größe ab: verschiedene Tablets sind für
 /// Windows verschiedene Monitore (eigene Skalierung je Tablet), dasselbe Tablet bleibt gleich.
-pub fn build(w: u32, h: u32, hz: u32, size: SizeMm) -> [u8; 128] {
+/// `pref`: Auflösung, die Windows als „empfohlen“ zeigt – normalerweise die native (w, h).
+/// Die Kennung (Seriennummer) hängt nur von Tablet und Größe ab, nicht von `pref`.
+pub fn build(w: u32, h: u32, hz: u32, size: SizeMm, pref: (u32, u32)) -> [u8; 128] {
     let mut e = [0u8; 128];
     e[0..8].copy_from_slice(&[0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00]);
     e[8..10].copy_from_slice(&maker(b"MTT"));
@@ -140,14 +142,15 @@ pub fn build(w: u32, h: u32, hz: u32, size: SizeMm) -> [u8; 128] {
         e[i] = 1;
         e[i + 1] = 1;
     }
-    let preferred = timing(w, h, hz, size)
-        .or_else(|| timing(w, h, 60, size))
-        .or_else(|| timing(w, h, 30, size));
+    let (pw, ph) = pref;
+    let preferred = timing(pw, ph, hz, size)
+        .or_else(|| timing(pw, ph, 60, size))
+        .or_else(|| timing(pw, ph, 30, size));
     let mut slot = 54;
     if let Some(t) = preferred {
         e[slot..slot + 18].copy_from_slice(&t);
         slot += 18;
-        e[24] |= 0x02; // bevorzugte Zeitangabe = native Auflösung
+        e[24] |= 0x02; // bevorzugte Zeitangabe = empfohlene Auflösung
     }
     e[slot..slot + 18].copy_from_slice(&text(0xFC, "USBCD Tablet"));
     slot += 18;
@@ -195,7 +198,7 @@ mod tests {
 
     #[test]
     fn valid_edid() {
-        let e = build(2000, 1200, 60, S6);
+        let e = build(2000, 1200, 60, S6, (2000, 1200));
         assert_eq!(&e[..8], &[0, 255, 255, 255, 255, 255, 255, 0]);
         assert_eq!(e.iter().fold(0u8, |a, b| a.wrapping_add(*b)), 0, "Prüfsumme");
         assert_eq!((e[21], e[22]), (23, 14)); // cm
@@ -218,16 +221,28 @@ mod tests {
 
     #[test]
     fn same_tablet_same_identity() {
-        assert_eq!(build(2000, 1200, 60, S6), build(2000, 1200, 60, S6));
-        let other = build(2560, 1600, 120, SizeMm { w: 276, h: 172 });
-        assert_ne!(&other[12..16], &build(2000, 1200, 60, S6)[12..16]);
+        assert_eq!(build(2000, 1200, 60, S6, (2000, 1200)), build(2000, 1200, 60, S6, (2000, 1200)));
+        let other = build(2560, 1600, 120, SizeMm { w: 276, h: 172 }, (2560, 1600));
+        assert_ne!(&other[12..16], &build(2000, 1200, 60, S6, (2000, 1200))[12..16]);
+    }
+
+    #[test]
+    fn lighter_recommendation() {
+        // ohne Hardware-Encoder: 1600×960 empfohlen, gleiche Kennung wie sonst
+        let native = build(2000, 1200, 60, S6, (2000, 1200));
+        let e = build(2000, 1200, 60, S6, (1600, 960));
+        let d = &e[54..72];
+        assert_eq!(u32::from(d[2]) | (u32::from(d[4] >> 4) << 8), 1600);
+        assert_eq!(u32::from(d[5]) | (u32::from(d[7] >> 4) << 8), 960);
+        assert_eq!(&e[8..18], &native[8..18]);
+        assert_eq!(e.iter().fold(0u8, |a, b| a.wrapping_add(*b)), 0);
     }
 
     #[test]
     fn large_or_fast_modes_still_valid() {
         // Pixeltakt zu hoch für 240 Hz → bevorzugte Zeitangabe mit 60 Hz
         for (w, h, hz) in [(2960, 1848, 120), (3840, 2400, 240), (4096, 2560, 144), (7680, 4320, 60)] {
-            let e = build(w, h, hz, SizeMm { w: 300, h: 190 });
+            let e = build(w, h, hz, SizeMm { w: 300, h: 190 }, (w, h));
             assert_eq!(e.iter().fold(0u8, |a, b| a.wrapping_add(*b)), 0);
             assert!(e.windows(12).any(|x| x == b"USBCD Tablet"));
         }

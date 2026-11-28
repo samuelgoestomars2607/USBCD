@@ -33,7 +33,7 @@ body:
     attributes:
       label: USBCD-Version / USBCD version
       description: Menü → „Über USBCD“ / Menu → “About USBCD”
-      placeholder: 0.6.21
+      placeholder: 0.6.22
     validations:
       required: true
   - type: checkboxes
@@ -53,10 +53,10 @@ body:
   - type: textarea
     id: logline
     attributes:
-      label: Zeile „Tablet:“ und Block „Tablet-Selbsttest“ aus dem Log / The “Tablet:” line and the “Tablet-Selbsttest” block from the log
+      label: Zeilen „Tablet:“ und „PC:“ und Block „Tablet-Selbsttest“ aus dem Log / The “Tablet:” and “PC:” lines and the “Tablet-Selbsttest” block from the log
       description: |
-        Menü → „Einstellungen und Log öffnen“ → usbcd.log. Die Zeile „Tablet:“ nennt Auflösung und Decoder, der Block „Tablet-Selbsttest“ (ab 0.6.21) Ton, Kamera, Stift und einen eventuellen Absturz der App. Beide enthalten keine Seriennummer.
-        Menu → “Open settings and log” → usbcd.log. The “Tablet:” line lists resolution and decoders, the “Tablet-Selbsttest” block (from 0.6.21) sound, camera, pen and a possible app crash. Neither contains a serial number.
+        Menü → „Einstellungen und Log öffnen“ → usbcd.log. Die Zeile „Tablet:“ nennt Auflösung und Decoder, die Zeile „PC:“ (ab 0.6.22) Prozessor, Arbeitsspeicher, Grafikchip und Encoder, der Block „Tablet-Selbsttest“ (ab 0.6.21) Chip, Ton, Kamera, Stift und einen eventuellen Absturz der App. Keine davon enthält eine Seriennummer.
+        Menu → “Open settings and log” → usbcd.log. The “Tablet:” line lists resolution and decoders, the “PC:” line (from 0.6.22) processor, memory, graphics chip and encoder, the “Tablet-Selbsttest” block (from 0.6.21) chip, sound, camera, pen and a possible app crash. None of them contains a serial number.
       render: text
   - type: textarea
     id: problems

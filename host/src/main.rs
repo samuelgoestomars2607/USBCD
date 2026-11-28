@@ -17,6 +17,7 @@ mod input;
 mod ladder;
 mod log;
 mod nal;
+mod pcinfo;
 mod notify;
 mod process;
 mod proto;
@@ -63,6 +64,12 @@ fn admin_command(args: &[String]) -> bool {
                 log!("Hilfsdienst: {e:#}");
                 std::process::exit(1);
             }
+            true
+        }
+        Some("--remove-autostart-tasks") => {
+            // Deinstallation: Autostart-Aufgaben aller Nutzer entfernen
+            admin_log("setup.log");
+            autostart::remove_all_tasks();
             true
         }
         Some("--uninstall-service") => {
@@ -195,6 +202,12 @@ fn main() {
     }
 
     log!("USBCD {} gestartet", env!("CARGO_PKG_VERSION"));
+    if first == Some(autostart::LOGON_ARG) {
+        match autostart::secs_since_logon() {
+            Some(s) => log!("Autostart: {s:.1} s nach der Windows-Anmeldung gestartet"),
+            None => log!("Autostart: gestartet"),
+        }
+    }
     notify::init();
     camera::init();
     update::cleanup();
@@ -266,7 +279,8 @@ fn prepare(cfg: &Config) {
         }
     }
     audio::prepare_endpoint(cfg);
-    tray::set_autostart_known(autostart::enabled());
+    // schtasks braucht einen Moment – die Geräteerkennung soll nicht darauf warten
+    std::thread::spawn(|| tray::set_autostart_known(autostart::check()));
     state::set_status(waiting());
 }
 
