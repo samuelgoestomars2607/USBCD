@@ -39,8 +39,18 @@ Language: English or German – setup, Windows program and tablet app follow the
 | Samsung Galaxy Tab S6 Lite | SM-P620 | everything works (picture, touch, S Pen with pressure and side button, sound, volume keys, webcam) |
 
 USBCD only uses the usual Android interfaces, so it should run on other tablets too. That is not tested yet,
-though. If you tried another tablet, a short [device report](../../issues/new?template=geraetebericht.yml) helps –
-whether it works or not.
+though.
+
+**Works well on a tablet that isn't listed?** Then I'd like to add it to the table. Here's how to send it:
+
+1. Open the [device report form](../../issues/new?template=geraetebericht.yml) here on GitHub (*Issues* → *New issue* → *Gerätebericht / Device report*). You need a free
+   GitHub account for it.
+2. Open your log: USBCD menu → *Open settings and log* → `usbcd.log`.
+3. Copy the lines the form asks for (the "Tablet:" and "PC:" lines and the "Tablet-Selbsttest" block) into the log
+   field and tick what works. Please don't upload the whole log – the form only needs these lines, and they contain
+   no serial numbers or other personal details.
+
+Reports about tablets that don't work help just as much.
 
 ## How it works
 
