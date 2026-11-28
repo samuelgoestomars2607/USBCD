@@ -313,7 +313,11 @@ fn send_unsupported(sock: &mut std::net::TcpStream) {
 /// `launch`: App auf dem Tablet starten (nur direkt nach dem Anstecken bzw. auf
 /// Wunsch über das Menü) – sonst nur verbinden, falls sie ohnehin geöffnet ist.
 pub fn run(cfg: &Config, adb: &Adb, serial: &str, launch: bool) -> Outcome {
-    match run_inner(cfg, adb, serial, launch) {
+    // Meldungen und Schalter einer früheren Verbindung zählen nicht
+    LINK.reset();
+    let res = run_inner(cfg, adb, serial, launch);
+    LINK.reset();
+    match res {
         Ok(()) => Outcome::Disconnected,
         Err(e) if e.downcast_ref::<AppNotRunning>().is_some() => Outcome::AppNotRunning,
         Err(e) if e.downcast_ref::<Disconnected>().is_some() => Outcome::Disconnected,
@@ -427,9 +431,6 @@ fn run_inner(cfg: &Config, adb: &Adb, serial: &str, launch: bool) -> Result<()> 
     }
     let step = steps[idx].clone();
     let gen: u32 = 1;
-    if let Ok(mut g) = DECODER_FAIL.lock() {
-        *g = None; // Meldungen einer früheren Verbindung zählen nicht
-    }
     let codec = codec_of(&step.codec);
     let fps = step.fps;
     let (sw, sh) = {
@@ -483,19 +484,17 @@ fn run_inner(cfg: &Config, adb: &Adb, serial: &str, launch: bool) -> Result<()> 
         native: is_native(&vd.device_name, sw, sh),
         pixel_exact: is_native(&vd.device_name, sw, sh) && (sw, sh) == (w, h),
     };
-    video::set_sparse(!params.dup_frames);
-    video::set_probing(params.probe);
+    LINK.set_sparse(!params.dup_frames);
+    LINK.set_probing(params.probe);
     if params.probe {
         crate::log!("Erstes Verbinden: Dekoder des Tablets wird geprüft");
         // ohne Antwort (z. B. ältere App) nach 6 s normal weiter
-        let generation = PROBE_GEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+        let generation = LINK.next_probe();
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_secs(6));
-            if PROBE_GEN.load(std::sync::atomic::Ordering::SeqCst) == generation
-                && video::is_probing()
-            {
+            if LINK.is_current_probe(generation) && LINK.probing() {
                 crate::log!("Dekoder-Prüfung ohne Ergebnis – gleichmäßiger Bildstrom");
-                video::set_probing(false);
+                LINK.set_probing(false);
                 crate::state::request_reconnect();
             }
         });
@@ -788,7 +787,7 @@ impl Live {
     fn restart(&mut self, ctx: &Ctx, sock: &mut TcpStream) -> Result<()> {
         let name = ctx.name;
         // Tablet meldet: diese Stufe geht nicht → nächste
-        if let Some(reason) = take_decoder_failure(self.gen) {
+        if let Some(reason) = LINK.take_failure(self.gen) {
             let failed = self.step.label();
             self.idx += 1;
             if self.idx >= self.steps.len() {
@@ -813,7 +812,7 @@ impl Live {
         }
         // neue Einstellungen übernehmen, ohne Verbindung und Monitor anzufassen
         self.cur = crate::config::current();
-        if self.params.probe && !video::is_probing() {
+        if self.params.probe && !LINK.probing() {
             self.params.probe = false; // Prüfung beendet → normale Bildrate
         }
         let dup = !sparse_allowed(&cfg_serial_prompt(&self.cur, ctx.serial));
@@ -827,7 +826,7 @@ impl Live {
                 }
             );
             self.params.dup_frames = dup;
-            video::set_sparse(!dup);
+            LINK.set_sparse(!dup);
         }
         resize(
             &mut self.params,
@@ -876,20 +875,79 @@ fn sparse_allowed(prompt: &Option<bool>) -> bool {
     crate::config::current().sparse_frames && *prompt == Some(true)
 }
 
-/// Letzte Meldung „diese Stufe geht nicht“ vom Tablet: (Nummer der Einstellung, Grund)
-static DECODER_FAIL: std::sync::Mutex<Option<(u32, String)>> = std::sync::Mutex::new(None);
-
-/// Meldung für die laufende Einstellung abholen (ältere Meldungen verfallen).
-fn take_decoder_failure(gen: u32) -> Option<String> {
-    let mut g = DECODER_FAIL.lock().ok()?;
-    match g.take() {
-        Some((n, reason)) if n == gen => Some(reason),
-        _ => None,
-    }
+/// Zustand der laufenden Verbindung, den mehrere Threads teilen: die Videoschleife, der
+/// Eingabe-Thread (Meldungen des Tablets) und der Zeitgeber der Dekoder-Prüfung. Alles an
+/// einem Ort statt verstreuter Schalter; zurückgesetzt zu Beginn und am Ende jeder Verbindung,
+/// damit nichts aus einer früheren Verbindung nachwirkt.
+pub(crate) struct Link {
+    /// Läuft gerade die Dekoder-Prüfung (erstes Verbinden eines Tablets)?
+    probing: std::sync::atomic::AtomicBool,
+    /// Bilder nur bei Änderungen (statt gleichmäßigem Bildstrom)?
+    sparse: std::sync::atomic::AtomicBool,
+    /// Zählt Prüfungen und Verbindungen: ein Zeitgeber wirkt nur in seiner eigenen
+    probe_gen: std::sync::atomic::AtomicU64,
+    /// Letzte Meldung „diese Stufe geht nicht“: (Nummer der Einstellung, Grund)
+    decoder_fail: std::sync::Mutex<Option<(u32, String)>>,
 }
 
-/// Generation der Dekoder-Prüfung (Zeitgrenze gilt nur für die eigene Verbindung)
-static PROBE_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+pub(crate) static LINK: Link = Link {
+    probing: std::sync::atomic::AtomicBool::new(false),
+    sparse: std::sync::atomic::AtomicBool::new(false),
+    probe_gen: std::sync::atomic::AtomicU64::new(0),
+    decoder_fail: std::sync::Mutex::new(None),
+};
+
+impl Link {
+    pub fn probing(&self) -> bool {
+        self.probing.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    pub fn set_probing(&self, on: bool) {
+        self.probing.store(on, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    pub fn sparse(&self) -> bool {
+        self.sparse.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    pub fn set_sparse(&self, on: bool) {
+        self.sparse.store(on, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// Neue Prüfung beginnen; liefert ihre Nummer für den Zeitgeber.
+    fn next_probe(&self) -> u64 {
+        self.probe_gen.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1
+    }
+
+    fn is_current_probe(&self, n: u64) -> bool {
+        self.probe_gen.load(std::sync::atomic::Ordering::SeqCst) == n
+    }
+
+    fn report_failure(&self, gen: u32, reason: String) {
+        if let Ok(mut g) = self.decoder_fail.lock() {
+            *g = Some((gen, reason));
+        }
+    }
+
+    /// Meldung für die laufende Einstellung abholen (ältere Meldungen verfallen).
+    fn take_failure(&self, gen: u32) -> Option<String> {
+        let mut g = self.decoder_fail.lock().ok()?;
+        match g.take() {
+            Some((n, reason)) if n == gen => Some(reason),
+            _ => None,
+        }
+    }
+
+    /// Alles auf Anfang; laufende Zeitgeber verlieren ihre Wirkung.
+    fn reset(&self) {
+        self.set_probing(false);
+        self.set_sparse(false);
+        self.next_probe();
+        if let Ok(mut g) = self.decoder_fail.lock() {
+            *g = None;
+        }
+    }
+}
 
 /// Tablet meldet, ob sein Dekoder jedes Bild sofort ausgibt.
 ///
@@ -911,9 +969,7 @@ fn on_decoder_report(p: &[u8]) {
             .filter(|c| !c.is_control())
             .take(80)
             .collect();
-        if let Ok(mut g) = DECODER_FAIL.lock() {
-            *g = Some((gen, reason));
-        }
+        LINK.report_failure(gen, reason);
         crate::state::request_reconnect();
         return;
     }
@@ -934,7 +990,7 @@ fn on_decoder_report(p: &[u8]) {
             }
         });
     };
-    if video::is_probing() {
+    if LINK.probing() {
         crate::log!(
             "Dekoder des Tablets geprüft: {}",
             if prompt {
@@ -944,9 +1000,9 @@ fn on_decoder_report(p: &[u8]) {
             }
         );
         store(prompt);
-        video::set_probing(false);
+        LINK.set_probing(false);
         crate::state::request_reconnect(); // Prüfung beenden, passende Übertragungsart
-    } else if !prompt && video::is_sparse() {
+    } else if !prompt && LINK.sparse() {
         crate::log!("Ein Bild hing im Dekoder – zurück zum gleichmäßigen Bildstrom");
         store(false);
         crate::state::request_reconnect();
@@ -957,7 +1013,7 @@ fn on_decoder_report(p: &[u8]) {
 /// keins → Encoder neu starten (beginnt mit einem Schlüsselbild); höchstens 1× je Sekunde.
 fn on_key_request() {
     static LAST: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
-    if !video::is_sparse() {
+    if !LINK.sparse() {
         return; // gleichmäßiger Bildstrom: Schlüsselbild kommt ohnehin spätestens nach 2 s
     }
     let Ok(mut last) = LAST.lock() else { return };
@@ -1339,6 +1395,27 @@ mod tests {
             },
         );
         h
+    }
+
+    /// Zustand der Verbindung: Meldungen gelten nur für die eigene Einstellung,
+    /// nach dem Zurücksetzen wirkt nichts aus der alten Verbindung nach.
+    #[test]
+    fn link_state() {
+        use super::LINK;
+        LINK.reset();
+        LINK.report_failure(1, "alt".into());
+        assert_eq!(LINK.take_failure(2), None);
+        LINK.report_failure(3, "neu".into());
+        assert_eq!(LINK.take_failure(3).as_deref(), Some("neu"));
+        assert_eq!(LINK.take_failure(3), None);
+        let p = LINK.next_probe();
+        LINK.set_probing(true);
+        LINK.set_sparse(true);
+        LINK.report_failure(4, "x".into());
+        assert!(LINK.is_current_probe(p));
+        LINK.reset();
+        assert!(!LINK.is_current_probe(p) && !LINK.probing() && !LINK.sparse());
+        assert_eq!(LINK.take_failure(4), None);
     }
 
     #[test]

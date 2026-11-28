@@ -105,31 +105,9 @@ pub struct StreamParams {
 /// Bildrate während der Dekoder-Prüfung (alle 200 ms ein Bild)
 pub const PROBE_FPS: u32 = 5;
 
-/// Läuft gerade die Dekoder-Prüfung?
-static PROBING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-pub fn set_probing(on: bool) {
-    PROBING.store(on, std::sync::atomic::Ordering::Relaxed);
-}
-
-pub fn is_probing() -> bool {
-    PROBING.load(std::sync::atomic::Ordering::Relaxed)
-}
-
 /// Kann diese FFmpeg-Version Pausen mit Kopien füllen (nötig für die Prüfung)?
 pub fn has_dup_frames() -> bool {
     ffmpeg_has_dup_frames()
-}
-
-/// Läuft die Übertragung gerade „nur bei Änderungen“? (für Anfragen des Tablets)
-static SPARSE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-pub fn set_sparse(on: bool) {
-    SPARSE.store(on, std::sync::atomic::Ordering::Relaxed);
-}
-
-pub fn is_sparse() -> bool {
-    SPARSE.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// Bitrate automatisch: ~0,12 Bit pro Pixel und Bild (HEVC 25 % weniger), 20–80 Mbit/s –
@@ -521,7 +499,7 @@ pub fn stream(cfg: &Config, p: &StreamParams, sock: &mut TcpStream) -> Result<St
         }
         if last_report.elapsed().as_secs() >= 600 {
             let secs = last_report.elapsed().as_secs_f32();
-            if is_sparse() {
+            if crate::session::LINK.sparse() {
                 crate::log!(
                     "Video: {:.1} Bilder/s (nur bei Änderungen)",
                     frames as f32 / secs
