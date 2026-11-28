@@ -84,6 +84,38 @@ fn device_name(adb: &Adb, serial: &str) -> String {
     serial.to_string()
 }
 
+/// Hersteller laut Android (`ro.product.manufacturer`), klein geschrieben, z. B. „samsung“.
+fn manufacturer(adb: &Adb, serial: &str) -> String {
+    adb.on(serial, &["shell", "getprop", "ro.product.manufacturer"])
+        .map(|o| {
+            o.chars()
+                .filter(|c| c.is_ascii_alphanumeric() || *c == ' ')
+                .take(32)
+                .collect::<String>()
+                .trim()
+                .to_lowercase()
+        })
+        .unwrap_or_default()
+}
+
+/// Nächster Schritt, wenn die App nicht aufs Tablet kommt – passend zum Hersteller.
+fn install_hint(maker: &str, msg: &str, timed_out: bool) -> &'static str {
+    let samsung = maker.contains("samsung");
+    if msg.contains("UPDATE_INCOMPATIBLE") || msg.contains("SIGNATURES") {
+        tr("Die vorhandene USBCD-App passt nicht zu dieser Version. Bitte sie auf dem Tablet deinstallieren und das Tablet neu anstecken.", "The installed USBCD app does not match this version. Please uninstall it on the tablet and reconnect the tablet.")
+    } else if timed_out && samsung {
+        tr("Das Tablet hat 5 Minuten lang nicht geantwortet. Bitte nachsehen, ob dort eine Abfrage offen ist, und „Auto Blocker“ ausschalten (Einstellungen → Sicherheit und Datenschutz → Auto Blocker). Danach das Tablet neu anstecken.", "The tablet did not respond for 5 minutes. Please check for an open prompt on it and turn off “Auto Blocker” (Settings → Security and privacy → Auto Blocker). Then reconnect the tablet.")
+    } else if timed_out {
+        tr("Das Tablet hat 5 Minuten lang nicht geantwortet. Bitte nachsehen, ob dort eine Abfrage offen ist, und das Tablet neu anstecken.", "The tablet did not respond for 5 minutes. Please check for an open prompt on it and reconnect the tablet.")
+    } else if (msg.contains("USER_RESTRICTED") || msg.contains("INSTALL_FAILED_ABORTED")) && samsung {
+        tr("Samsung blockiert die Installation. Bitte „Auto Blocker“ ausschalten (Einstellungen → Sicherheit und Datenschutz → Auto Blocker) und das Tablet neu anstecken.", "Samsung blocks the installation. Please turn off “Auto Blocker” (Settings → Security and privacy → Auto Blocker) and reconnect the tablet.")
+    } else if msg.contains("USER_RESTRICTED") || msg.contains("INSTALL_FAILED_ABORTED") {
+        tr("Das Tablet erlaubt keine Installation über USB. Bitte eine offene Abfrage auf dem Tablet bestätigen und in den Entwickleroptionen „Über USB installieren“ einschalten, falls es die Option gibt. Danach das Tablet neu anstecken.", "The tablet does not allow installing over USB. Please confirm any open prompt on the tablet and turn on “Install via USB” in the developer options if it exists. Then reconnect the tablet.")
+    } else {
+        tr("Die App konnte nicht installiert werden. Details: Menü → „Einstellungen und Log öffnen“.", "The app could not be installed. Details: menu → “Open settings and log”.")
+    }
+}
+
 /// „Neues Gerät erkannt“ – fragt, ob es als Bildschirm verwendet werden soll.
 fn ask_new_device(serial: &str, name: &str) {
     state::add_pending(serial, name);
@@ -197,8 +229,8 @@ pub fn run(cfg: Config) {
                 "nolaunch",
                 tr("Kein Tablet gefunden", "No tablet found"),
                 tr(
-                    "Bitte das Tablet per USB-C anschließen.",
-                    "Please connect the tablet via USB-C.",
+                    "Bitte das Tablet per USB-C anschließen. Beim ersten Mal am Tablet 7× auf „Buildnummer“ tippen und in den Entwickleroptionen „USB-Debugging“ einschalten. Samsung: „Auto Blocker“ ausschalten.",
+                    "Please connect the tablet via USB-C. The first time, tap “Build number” 7 times on the tablet and turn on “USB debugging” in the developer options. Samsung: turn off “Auto Blocker”.",
                 ),
                 Duration::from_secs(5),
             );
@@ -265,8 +297,10 @@ fn visit(
     d: &adb::Device,
     launch_req: bool,
 ) -> Visit {
-    // Emulatoren und WLAN-Debugging gehören nicht zu USBCD
-    if d.serial.starts_with("emulator-") || !notify::valid_serial(&d.serial) {
+    // Emulatoren (außer im Testmodus) und WLAN-Debugging gehören nicht zu USBCD
+    if (d.serial.starts_with("emulator-") && !adb::emulator_allowed())
+        || !notify::valid_serial(&d.serial)
+    {
         return Visit::Skipped;
     }
     let st = devs.entry(d.serial.clone()).or_insert_with(Dev::new);
@@ -449,7 +483,7 @@ fn ensure_app(adb: &Adb, cfg: &Config, serial: &str, st: &mut Dev) -> Option<u32
                 Duration::from_secs(60),
             );
             let apk_s = apk.to_string_lossy().to_string();
-            let mut res = adb.on(serial, &["install", "-r", &apk_s]);
+            let mut res = adb.on_for(serial, &["install", "-r", &apk_s], adb::INSTALL);
             if let Err(e) = &res {
                 let msg = format!("{e:#}");
                 if installed.is_some()
@@ -459,7 +493,7 @@ fn ensure_app(adb: &Adb, cfg: &Config, serial: &str, st: &mut Dev) -> Option<u32
                     // anders signierte Fassung (z. B. aus Android Studio): ersetzen
                     log!("Vorhandene App anders signiert – wird ersetzt");
                     let _ = adb.on(serial, &["uninstall", &cfg.android_package]);
-                    res = adb.on(serial, &["install", &apk_s]);
+                    res = adb.on_for(serial, &["install", &apk_s], adb::INSTALL);
                 }
             }
             match res {
@@ -471,16 +505,10 @@ fn ensure_app(adb: &Adb, cfg: &Config, serial: &str, st: &mut Dev) -> Option<u32
                     st.install_failed = true;
                     let msg = format!("{e:#}");
                     log!("App-Installation fehlgeschlagen: {msg}");
-                    let hint = if msg.contains("UPDATE_INCOMPATIBLE") || msg.contains("SIGNATURES")
-                    {
-                        tr("Die vorhandene USBCD-App passt nicht zu dieser Version. Bitte sie auf dem Tablet deinstallieren und das Tablet neu anstecken.", "The installed USBCD app does not match this version. Please uninstall it on the tablet and reconnect the tablet.")
-                    } else if msg.contains("USER_RESTRICTED")
-                        || msg.contains("INSTALL_FAILED_ABORTED")
-                    {
-                        tr("Das Tablet erlaubt keine Installation über USB. Bitte auf dem Tablet bestätigen bzw. „Über USB installieren“ / Samsung „Auto Blocker“ prüfen.", "The tablet does not allow installing over USB. Please confirm on the tablet or check “Install via USB” / Samsung “Auto Blocker”.")
-                    } else {
-                        tr("Die App konnte nicht installiert werden. Details: Menü → „Einstellungen und Log öffnen“.", "The app could not be installed. Details: menu → “Open settings and log”.")
-                    };
+                    let timed_out = e.downcast_ref::<adb::TimedOut>().is_some();
+                    let maker = manufacturer(adb, serial);
+                    log!("Hersteller des Tablets: {maker}");
+                    let hint = install_hint(&maker, &msg, timed_out);
                     notify::once(
                         "installfail",
                         tr("App-Installation fehlgeschlagen", "App installation failed"),
@@ -618,5 +646,23 @@ fn after_session(
             );
             st.retry_at = Instant::now() + Duration::from_secs(15);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::install_hint;
+
+    #[test]
+    fn hints_by_maker() {
+        let blocked = "Failure [INSTALL_FAILED_USER_RESTRICTED: Install canceled by user]";
+        assert!(install_hint("samsung", blocked, false).contains("Auto Blocker"));
+        assert!(install_hint("samsung", "", true).contains("Auto Blocker"));
+        assert!(!install_hint("google", blocked, false).contains("Auto Blocker"));
+        assert!(!install_hint("lenovo", "", true).contains("Auto Blocker"));
+        // falsche Signatur geht immer vor, auch bei Samsung
+        assert!(!install_hint("samsung", "INSTALL_FAILED_UPDATE_INCOMPATIBLE", false)
+            .contains("Auto Blocker"));
+        assert!(!install_hint("", "", false).is_empty());
     }
 }

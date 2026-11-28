@@ -73,7 +73,7 @@ class InputForwarder(private val send: (Int, ByteArray) -> Boolean) {
         var flags = 0
         if (inRange) flags = flags or 1
         if (contact) flags = flags or 2
-        if (ev.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY != 0) flags = flags or 4
+        if (ev.buttonState and SIDE_BUTTONS != 0) flags = flags or 4
         if (ev.getToolType(i) == MotionEvent.TOOL_TYPE_ERASER) flags = flags or 8
         // Zwischenwerte (der Stift tastet schneller ab, als Ereignisse kommen) für glatte Linien
         if (contact && ev.actionMasked == MotionEvent.ACTION_MOVE) {
@@ -131,6 +131,15 @@ class InputForwarder(private val send: (Int, ByteArray) -> Boolean) {
 
     companion object {
         private const val MAX_TOUCH = 10
+        /**
+         * Seitentaste(n) des Stifts. Der S Pen meldet BUTTON_STYLUS_PRIMARY; andere Stifte
+         * (USI, Wacom, Lenovo …) melden je nach Gerät BUTTON_SECONDARY, BUTTON_TERTIARY oder
+         * die zweite Taste als BUTTON_STYLUS_SECONDARY. Alle wirken wie die Seitentaste.
+         */
+        private const val SIDE_BUTTONS = MotionEvent.BUTTON_STYLUS_PRIMARY or
+            MotionEvent.BUTTON_STYLUS_SECONDARY or MotionEvent.BUTTON_SECONDARY or
+            MotionEvent.BUTTON_TERTIARY
+
         private val HOVER = setOf(
             MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE, MotionEvent.ACTION_HOVER_EXIT
         )

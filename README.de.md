@@ -23,9 +23,20 @@ Sprache: Deutsch oder Englisch – Setup, Windows-Programm und Tablet-App richte
 ## Voraussetzungen
 
 * Windows 11 (64 Bit)
-* Android-Tablet ab Android 8.0 und ein USB-C-Datenkabel – entwickelt und getestet mit dem Samsung Galaxy Tab S6 Lite.
-  Auch schwächere Tablets gehen: USBCD passt Auflösung und Bildrate an das an, was ihr Chip schafft.
+* Android-Tablet ab Android 8.0 und ein USB-C-Datenkabel – entwickelt und getestet mit dem Samsung Galaxy Tab S6 Lite
+  (siehe [Getestete Tablets](#getestete-tablets)). Auch schwächere Tablets gehen: USBCD passt Auflösung und
+  Bildrate an das an, was ihr Chip schafft.
 * Empfohlen: Grafikkarte mit Hardware-Encoder (NVIDIA, AMD oder Intel). Ohne läuft es per Software, aber langsamer.
+
+### Getestete Tablets
+
+| Tablet | Modell | Ergebnis |
+|---|---|---|
+| Samsung Galaxy Tab S6 Lite | SM-P620 | alles geht (Bild, Touch, S Pen mit Druck und Seitentaste, Ton, Lautstärketasten, Webcam) |
+
+USBCD nutzt nur die üblichen Schnittstellen von Android und sollte deshalb auch mit anderen Tablets laufen. Getestet
+ist das aber noch nicht. Hast du ein anderes Tablet ausprobiert, hilft ein kurzer
+[Gerätebericht](../../issues/new?template=geraetebericht.yml) – ob es geht oder nicht.
 
 ## Wie es funktioniert
 
@@ -119,8 +130,11 @@ Konto.
 ## Einrichtung
 
 ### Tablet (einmalig)
-1. Einstellungen → Tabletinfo → Softwareinformationen → 7× auf *Buildnummer* tippen.
-2. Entwickleroptionen → **USB-Debugging** einschalten.
+1. Entwickleroptionen freischalten: 7× auf *Buildnummer* tippen, bis „Du bist jetzt Entwickler“ erscheint.
+   * Samsung: Einstellungen → Tabletinfo → Softwareinformationen → *Buildnummer*
+   * Die meisten anderen Tablets: Einstellungen → Über das Tablet → *Build-Nummer*
+   * Nicht gefunden? In der Suche der Einstellungen „Build“ eingeben.
+2. Einstellungen → Entwickleroptionen (bei vielen Tablets unter *System*) → **USB-Debugging** einschalten.
 3. Samsung ab One UI 6: **Auto Blocker** ausschalten (Einstellungen > Sicherheit und Datenschutz > Auto Blocker).
    Solange er an ist, blockiert das Tablet Befehle über USB, und USBCD kann seine App weder installieren noch starten.
 
@@ -170,7 +184,8 @@ USBCD läuft als **Symbol im Infobereich der Taskleiste** (ggf. unter ^). Klick 
 * **Neues Gerät:** USBCD installiert oder startet nichts ungefragt. Es erscheint die Benachrichtigung „Neues Gerät
   erkannt“ mit *Als Bildschirm verwenden* und *Nie für dieses Gerät*. Ignorierst du sie, passiert nichts. Die Antwort
   gilt dauerhaft für dieses Gerät und ist im Menü unter *Geräte* änderbar. Geräte, auf denen die USBCD-App schon
-  installiert ist, gelten als zugelassen. Emulatoren und WLAN-Debugging werden nie angefasst.
+  installiert ist, gelten als zugelassen. Emulatoren und WLAN-Debugging werden nie angefasst (Ausnahme:
+  der [Testmodus für Emulatoren](#im-emulator-testen) beim Entwickeln).
 * Bei zugelassenen Geräten öffnet sich die App beim Anstecken automatisch; Windows meldet „Tablet verbunden“.
 * Benachrichtigungen kommen von „USBCD“ mit Logo; Statusmeldungen leise, Fehler mit Ton und „Log öffnen“.
 * **Hintergrundbild:** Windows verliert beim Hinzufügen/Entfernen virtueller Monitore gern das Hintergrundbild
@@ -320,7 +335,12 @@ wichtigen Angaben in `diagnose.txt`. Dienst und Setup protokollieren nach `C:\Pr
 * **Monitor erscheint nicht:** Im Geräte-Manager unter *Grafikkarten* muss „Virtual Display Driver“ stehen
   (ohne Tablet absichtlich deaktiviert).
 * **Kein Ton:** Ist in Windows „USBCD Tablet Lautsprecher“ gewählt und *Ton zum Tablet übertragen* an?
-* **App lässt sich nicht installieren:** Meldung beachten; ggf. alte App auf dem Tablet deinstallieren.
+* **App lässt sich nicht installieren:** Meldung beachten, sie nennt den nächsten Schritt passend zum Hersteller.
+  Oft wartet auf dem Tablet eine Abfrage, die man bestätigen muss. Antwortet das Tablet 5 Minuten lang nicht,
+  bricht USBCD die Installation ab; danach das Tablet neu anstecken. Passt die vorhandene App nicht, sie auf dem
+  Tablet deinstallieren.
+* **Tablet wird gar nicht erkannt (kein Samsung):** Ab Android 10 braucht Windows keinen eigenen Treiber. Ältere
+  Tablets (Android 8 und 9) und Amazon-Fire-Tablets brauchen den USB-Treiber ihres Herstellers.
 * **Tablet zeigt „Bild wird nicht unterstützt“:** Kein Decoder des Tablets konnte das Bild dekodieren, auch nicht
   in der kleinsten Stufe. Welche Stufen probiert wurden, steht im Log (Zeilen „Übertragungsstufen“ und „Tablet kann …
   nicht anzeigen“) – gern als Issue melden.
@@ -340,6 +360,8 @@ Studio) und der Quellcode-Ordner samt `installer\keys\`.
 ## Grenzen
 
 * USB-Debugging muss an bleiben.
+* Bei Xiaomi, Redmi und POCO lässt sich „Über USB installieren“ nur mit Xiaomi-Konto (bei Geräten mit SIM-Fach auch
+  mit SIM-Karte) einschalten. USBCD unterstützt diese Geräte deshalb nicht.
 * Latenz typisch 1–3 Bilder – gut für Büro, Video und die meisten Spiele.
 * Ein Tablet gleichzeitig; Druckstufen nur in Programmen mit Windows-Stifteingabe (nicht WinTab).
 * Windows-Menüs und -Benachrichtigungen verwenden die Systemschrift (Space Grotesk nur in der Tablet-App).
@@ -374,6 +396,17 @@ Fehlt Android Studio oder wurde der Ordner `android` nie synchronisiert, entsteh
 Tablet-App** – das Skript warnt dann. Die Tablet-App lässt sich auch direkt über Android Studio installieren
 (Ordner `android` öffnen → ▶ Run).
 
+### Im Emulator testen
+
+Um die Tablet-App auf anderen Android-Versionen und Bildschirmgrößen zu prüfen, kann USBCD einen Android-Emulator
+aus Android Studio wie ein Tablet behandeln. Das ist nur zum Entwickeln gedacht und sonst immer aus:
+
+1. In Android Studio unter *Device Manager* ein Tablet-Gerät anlegen und starten.
+2. USBCD beenden, dann in PowerShell `$env:USBCD_EMULATOR = "1"; & "C:\Program Files\USBCD\USBCD.exe"` ausführen.
+3. Im Log steht „Testmodus: Android-Emulatoren werden wie Tablets behandelt“. Der Emulator erscheint wie ein neues Gerät.
+
+Der Emulator dekodiert per Software und hat keinen Stift. Touch lässt sich mit der Maus im Emulator-Fenster testen.
+
 ## Aufbau
 
 ```
@@ -393,7 +426,8 @@ installer/  Setup bauen.cmd · build-installer.ps1 · USBCD.iss (de/en) · setup
 
 ## Mitmachen
 
-Fehler und Ideen gern als [Issue](../../issues). Bei Fehlern hilft die Datei `diagnose.txt` (Startmenü →
+Fehler und Ideen gern als [Issue](../../issues). Hast du USBCD mit einem anderen Tablet ausprobiert: Für einen
+[Gerätebericht](../../issues/new?template=geraetebericht.yml) gibt es eine Vorlage. Bei Fehlern hilft die Datei `diagnose.txt` (Startmenü →
 **USBCD – Diagnose**) oder `usbcd.log` – vor dem Hochladen kurz durchsehen, ob etwas Persönliches drinsteht.
 Pull Requests sind willkommen; alle sichtbaren Texte gibt es auf Deutsch und Englisch.
 

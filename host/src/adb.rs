@@ -1,5 +1,8 @@
 use crate::process::command;
 use anyhow::{bail, Context, Result};
+use std::process::Stdio;
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
 
 pub struct Adb {
     pub path: String,
@@ -11,25 +14,81 @@ pub struct Device {
     pub state: String,
 }
 
+/// adb hat innerhalb der Zeitgrenze nicht geantwortet und wurde beendet.
+#[derive(Debug)]
+pub struct TimedOut(pub u64);
+
+impl std::fmt::Display for TimedOut {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "keine Antwort nach {} s – abgebrochen", self.0)
+    }
+}
+
+impl std::error::Error for TimedOut {}
+
+/// Grenze für gewöhnliche adb-Befehle (getprop, am start, input …). Großzügig: Sie soll nur
+/// verhindern, dass ein hängender Aufruf die Tablet-Erkennung für immer anhält.
+const SHORT: Duration = Duration::from_secs(60);
+
+/// Grenze für das Aufspielen der App. Ältere Tablets brauchen mit langsamem Speicher und
+/// USB 2.0 eine Weile, und manche zeigen vorher eine Abfrage, die man erst bestätigen muss.
+/// Beides passt hier bequem hinein; danach wird der Versuch abgebrochen und gemeldet.
+pub const INSTALL: Duration = Duration::from_secs(300);
+
 impl Adb {
     pub fn run(&self, args: &[&str]) -> Result<String> {
+        self.run_for(args, SHORT)
+    }
+
+    /// Wie `run`, aber mit eigener Zeitgrenze. Läuft adb länger, wird es beendet.
+    ///
+    /// Der adb-Aufruf wird bewusst nicht an USBCD gebunden (Job-Objekt): `adb start-server`
+    /// startet den adb-Dienst, und der soll weiterlaufen, auch für Android Studio.
+    pub fn run_for(&self, args: &[&str], limit: Duration) -> Result<String> {
         crate::process::may_spawn()?;
-        let o = command(&self.path).args(args).output().with_context(|| {
-            format!(
-                "adb nicht startbar ({}) – Android Platform-Tools installiert?",
-                self.path
-            )
-        })?;
-        let out = String::from_utf8_lossy(&o.stdout).into_owned();
-        if !o.status.success() {
-            bail!(
-                "adb {:?} fehlgeschlagen: {}{}",
-                args,
-                out,
-                String::from_utf8_lossy(&o.stderr)
-            );
+        let mut child = command(&self.path)
+            .args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .with_context(|| {
+                format!(
+                    "adb nicht startbar ({}) – Android Platform-Tools installiert?",
+                    self.path
+                )
+            })?;
+        let out = read_all(child.stdout.take());
+        let err = read_all(child.stderr.take());
+        let start = Instant::now();
+        let mut pause = Duration::from_millis(2);
+        let status = loop {
+            if let Some(s) = child.try_wait()? {
+                break s;
+            }
+            if start.elapsed() >= limit {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(anyhow::Error::new(TimedOut(limit.as_secs()))
+                    .context(format!("adb {args:?}")));
+            }
+            std::thread::sleep(pause);
+            pause = (pause * 2).min(Duration::from_millis(50));
+        };
+        // Die Ausgabe ist mit dem Ende von adb vollständig. Hält ein von adb gestarteter
+        // Prozess (der adb-Dienst) die Leitung offen, wird nicht darauf gewartet.
+        let out = out.recv_timeout(Duration::from_secs(2)).unwrap_or_default();
+        let err = err.recv_timeout(Duration::from_secs(2)).unwrap_or_default();
+        if !status.success() {
+            bail!("adb {:?} fehlgeschlagen: {}{}", args, out, err);
         }
         Ok(out)
+    }
+
+    pub fn on_for(&self, serial: &str, args: &[&str], limit: Duration) -> Result<String> {
+        let mut a = vec!["-s", serial];
+        a.extend_from_slice(args);
+        self.run_for(&a, limit)
     }
 
     pub fn on(&self, serial: &str, args: &[&str]) -> Result<String> {
@@ -175,6 +234,32 @@ fn track_loop(path: &str, shared: &(std::sync::Mutex<TrackState>, std::sync::Con
     }
 }
 
+/// Liest eine Ausgabe-Leitung in einem eigenen Thread bis zum Ende.
+fn read_all<R: std::io::Read + Send + 'static>(pipe: Option<R>) -> mpsc::Receiver<String> {
+    let (tx, rx) = mpsc::channel();
+    if let Some(mut p) = pipe {
+        std::thread::spawn(move || {
+            let mut buf = Vec::new();
+            let _ = p.read_to_end(&mut buf);
+            let _ = tx.send(String::from_utf8_lossy(&buf).into_owned());
+        });
+    }
+    rx
+}
+
+/// Android-Emulator wie ein Tablet behandeln? Nur zum Testen der App auf anderen
+/// Android-Versionen und Bildschirmgrößen: Umgebungsvariable `USBCD_EMULATOR=1`.
+pub fn emulator_allowed() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = std::env::var("USBCD_EMULATOR").is_ok_and(|v| v == "1");
+        if on {
+            crate::log!("Testmodus: Android-Emulatoren werden wie Tablets behandelt (USBCD_EMULATOR=1)");
+        }
+        on
+    })
+}
+
 /// Inhalt einer `track-devices`-Meldung (ohne Kopfzeile).
 pub fn parse_track(body: &str) -> Vec<Device> {
     parse_devices(&format!("List of devices attached\n{body}"))
@@ -188,8 +273,9 @@ pub fn parse_devices(out: &str) -> Vec<Device> {
             let mut it = l.split_whitespace();
             let serial = it.next()?.to_string();
             let state = it.next()?.to_string();
-            // WLAN-ADB ignorieren – nur USB-Geräte
-            if serial.contains(':') || serial.starts_with("emulator-") {
+            // WLAN-ADB ignorieren – nur USB-Geräte. Emulatoren nur zum Testen, wenn
+            // ausdrücklich eingeschaltet (siehe `emulator_allowed`).
+            if serial.contains(':') || (serial.starts_with("emulator-") && !emulator_allowed()) {
                 return None;
             }
             Some(Device { serial, state })
@@ -199,6 +285,23 @@ pub fn parse_devices(out: &str) -> Vec<Device> {
 
 #[cfg(test)]
 mod tests {
+    /// Zeitgrenze: Ein hängender Aufruf wird beendet und als `TimedOut` gemeldet,
+    /// ein normaler liefert seine Ausgabe (mit `sleep`/`echo` statt adb).
+    #[cfg(unix)]
+    #[test]
+    fn time_limit() {
+        use std::time::{Duration, Instant};
+        let slow = super::Adb { path: "sleep".into() };
+        let t = Instant::now();
+        let e = slow.run_for(&["10"], Duration::from_millis(300)).unwrap_err();
+        assert!(e.downcast_ref::<super::TimedOut>().is_some());
+        assert!(t.elapsed() < Duration::from_secs(5));
+        let quick = super::Adb { path: "echo".into() };
+        assert_eq!(quick.run(&["hallo"]).unwrap().trim(), "hallo");
+        let fails = super::Adb { path: "false".into() };
+        assert!(fails.run(&[]).unwrap_err().downcast_ref::<super::TimedOut>().is_none());
+    }
+
     #[test]
     fn track_body() {
         let d = super::parse_track("TAB0123456X\tdevice\nemulator-5554\tdevice\n");

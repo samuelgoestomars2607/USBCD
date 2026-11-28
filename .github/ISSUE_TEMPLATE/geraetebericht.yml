@@ -1,0 +1,65 @@
+name: Gerätebericht / Device report
+description: USBCD mit einem anderen Tablet ausprobiert? Kurz berichten, was geht. / Tried USBCD with another tablet? Tell us what works.
+title: "Gerätebericht: "
+labels: ["gerätebericht"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke fürs Ausprobieren! Bitte keine Seriennummern oder anderen persönlichen Angaben eintragen.
+        Thanks for trying it! Please do not include serial numbers or other personal details.
+  - type: input
+    id: tablet
+    attributes:
+      label: Tablet (Hersteller und Name) / Tablet (maker and name)
+      placeholder: Lenovo Tab P12
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Modellnummer / Model number
+      description: Einstellungen → Über das Tablet / Settings → About tablet
+      placeholder: TB370FU
+  - type: input
+    id: android
+    attributes:
+      label: Android-Version / Android version
+      placeholder: "14"
+    validations:
+      required: true
+  - type: input
+    id: usbcd
+    attributes:
+      label: USBCD-Version / USBCD version
+      description: Menü → „Über USBCD“ / Menu → “About USBCD”
+      placeholder: 0.6.21
+    validations:
+      required: true
+  - type: checkboxes
+    id: works
+    attributes:
+      label: Was funktioniert? / What works?
+      options:
+        - label: App wurde automatisch installiert / App was installed automatically
+        - label: Bild / Picture
+        - label: Touch
+        - label: Stift mit Druck / Pen with pressure
+        - label: Seitentaste des Stifts / Pen side button
+        - label: Ton / Sound
+        - label: Lautstärketasten / Volume keys
+        - label: Webcam
+        - label: Tablet aus- und einschalten über das Menü / Switching the tablet off and on from the menu
+  - type: textarea
+    id: logline
+    attributes:
+      label: Zeile „Tablet:“ aus dem Log / The “Tablet:” line from the log
+      description: |
+        Menü → „Einstellungen und Log öffnen“ → usbcd.log. Die Zeile beginnt mit „Tablet:“ und nennt Auflösung und Decoder. Sie enthält keine Seriennummer.
+        Menu → “Open settings and log” → usbcd.log. The line starts with “Tablet:” and lists resolution and decoders. It contains no serial number.
+      render: text
+  - type: textarea
+    id: problems
+    attributes:
+      label: Probleme oder Auffälligkeiten / Problems or anything odd
+      description: Was ging nicht, welche Meldung kam? / What did not work, which message appeared?

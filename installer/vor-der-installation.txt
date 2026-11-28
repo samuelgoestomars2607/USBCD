@@ -15,8 +15,10 @@ WAS GLEICH PASSIERT
 
 EINMAL AM TABLET EINRICHTEN
 
-• Einstellungen → Tabletinfo → Softwareinformationen → 7× auf „Buildnummer“ tippen
-• Einstellungen → Entwickleroptionen → „USB-Debugging“ einschalten
+• 7× auf „Buildnummer“ tippen – bei Samsung unter Einstellungen → Tabletinfo → Softwareinformationen,
+  bei den meisten anderen Tablets unter Einstellungen → Über das Tablet
+• Einstellungen → Entwickleroptionen (oft unter „System“) → „USB-Debugging“ einschalten
+• Samsung: Einstellungen → Sicherheit und Datenschutz → „Auto Blocker“ ausschalten
 • Tablet anstecken und „USB-Debugging zulassen?“ mit „Immer von diesem Computer zulassen“ bestätigen
 
 Beim ersten Anstecken fragt USBCD in einer Benachrichtigung, ob das Tablet als Bildschirm
