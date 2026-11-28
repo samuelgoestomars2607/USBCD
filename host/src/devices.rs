@@ -98,10 +98,28 @@ fn manufacturer(adb: &Adb, serial: &str) -> String {
         .unwrap_or_default()
 }
 
+/// Scheiterte die Installation am Speicherplatz? Android meldet das je nach Version und
+/// Installationsweg unterschiedlich.
+fn storage_full(msg: &str) -> bool {
+    ["INSUFFICIENT_STORAGE", "No space left on device", "not enough space"]
+        .iter()
+        .any(|m| msg.contains(m))
+}
+
+/// Freier Speicher für Apps (`/data`) in MB – nur fürs Log.
+fn free_mb(adb: &Adb, serial: &str) -> Option<u64> {
+    let out = adb.on(serial, &["shell", "df", "-k", "/data"]).ok()?;
+    let line = out.lines().rfind(|l| !l.trim().is_empty())?;
+    let kb: u64 = line.split_whitespace().nth(3)?.parse().ok()?;
+    Some(kb / 1024)
+}
+
 /// Nächster Schritt, wenn die App nicht aufs Tablet kommt – passend zum Hersteller.
 fn install_hint(maker: &str, msg: &str, timed_out: bool) -> &'static str {
     let samsung = maker.contains("samsung");
-    if msg.contains("UPDATE_INCOMPATIBLE") || msg.contains("SIGNATURES") {
+    if storage_full(msg) {
+        tr("Auf dem Tablet ist nicht genug Speicher frei, um die USBCD-App zu installieren. Bitte in den Einstellungen unter „Speicher“ Platz schaffen, z. B. Apps, Fotos oder Videos löschen, und das Tablet neu anstecken.", "There is not enough free storage on the tablet to install the USBCD app. Please free up space in Settings under “Storage”, for example by deleting apps, photos or videos, and reconnect the tablet.")
+    } else if msg.contains("UPDATE_INCOMPATIBLE") || msg.contains("SIGNATURES") {
         tr("Die vorhandene USBCD-App passt nicht zu dieser Version. Bitte sie auf dem Tablet deinstallieren und das Tablet neu anstecken.", "The installed USBCD app does not match this version. Please uninstall it on the tablet and reconnect the tablet.")
     } else if timed_out && samsung {
         tr("Das Tablet hat 5 Minuten lang nicht geantwortet. Bitte nachsehen, ob dort eine Abfrage offen ist, und „Auto Blocker“ ausschalten (Einstellungen → Sicherheit und Datenschutz → Auto Blocker). Danach das Tablet neu anstecken.", "The tablet did not respond for 5 minutes. Please check for an open prompt on it and turn off “Auto Blocker” (Settings → Security and privacy → Auto Blocker). Then reconnect the tablet.")
@@ -297,10 +315,8 @@ fn visit(
     d: &adb::Device,
     launch_req: bool,
 ) -> Visit {
-    // Emulatoren (außer im Testmodus) und WLAN-Debugging gehören nicht zu USBCD
-    if (d.serial.starts_with("emulator-") && !adb::emulator_allowed())
-        || !notify::valid_serial(&d.serial)
-    {
+    // Emulatoren und WLAN-Debugging gehören nicht zu USBCD
+    if d.serial.starts_with("emulator-") || !notify::valid_serial(&d.serial) {
         return Visit::Skipped;
     }
     let st = devs.entry(d.serial.clone()).or_insert_with(Dev::new);
@@ -508,6 +524,11 @@ fn ensure_app(adb: &Adb, cfg: &Config, serial: &str, st: &mut Dev) -> Option<u32
                     let timed_out = e.downcast_ref::<adb::TimedOut>().is_some();
                     let maker = manufacturer(adb, serial);
                     log!("Hersteller des Tablets: {maker}");
+                    if storage_full(&msg) {
+                        if let Some(mb) = free_mb(adb, serial) {
+                            log!("Freier Speicher auf dem Tablet: {mb} MB");
+                        }
+                    }
                     let hint = install_hint(&maker, &msg, timed_out);
                     notify::once(
                         "installfail",
@@ -664,5 +685,16 @@ mod tests {
         assert!(!install_hint("samsung", "INSTALL_FAILED_UPDATE_INCOMPATIBLE", false)
             .contains("Auto Blocker"));
         assert!(!install_hint("", "", false).is_empty());
+        // Speicher voll – in allen Schreibweisen, auch vor dem Samsung-Hinweis
+        for m in [
+            "Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]",
+            "adb: error: failed to copy 'USBCD.apk': No space left on device",
+            "Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE: Requested internal only, but not enough space]",
+        ] {
+            assert!(super::storage_full(m));
+            assert!(install_hint("samsung", m, false).contains("Speicher")
+                || install_hint("samsung", m, false).contains("storage"));
+        }
+        assert!(!super::storage_full(blocked));
     }
 }

@@ -247,19 +247,6 @@ fn read_all<R: std::io::Read + Send + 'static>(pipe: Option<R>) -> mpsc::Receive
     rx
 }
 
-/// Android-Emulator wie ein Tablet behandeln? Nur zum Testen der App auf anderen
-/// Android-Versionen und Bildschirmgrößen: Umgebungsvariable `USBCD_EMULATOR=1`.
-pub fn emulator_allowed() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| {
-        let on = std::env::var("USBCD_EMULATOR").is_ok_and(|v| v == "1");
-        if on {
-            crate::log!("Testmodus: Android-Emulatoren werden wie Tablets behandelt (USBCD_EMULATOR=1)");
-        }
-        on
-    })
-}
-
 /// Inhalt einer `track-devices`-Meldung (ohne Kopfzeile).
 pub fn parse_track(body: &str) -> Vec<Device> {
     parse_devices(&format!("List of devices attached\n{body}"))
@@ -273,9 +260,8 @@ pub fn parse_devices(out: &str) -> Vec<Device> {
             let mut it = l.split_whitespace();
             let serial = it.next()?.to_string();
             let state = it.next()?.to_string();
-            // WLAN-ADB ignorieren – nur USB-Geräte. Emulatoren nur zum Testen, wenn
-            // ausdrücklich eingeschaltet (siehe `emulator_allowed`).
-            if serial.contains(':') || (serial.starts_with("emulator-") && !emulator_allowed()) {
+            // WLAN-ADB ignorieren – nur USB-Geräte
+            if serial.contains(':') || serial.starts_with("emulator-") {
                 return None;
             }
             Some(Device { serial, state })

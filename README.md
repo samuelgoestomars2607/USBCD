@@ -182,8 +182,7 @@ USBCD runs as an **icon in the notification area** (possibly under ^). Click it 
 * **New device:** USBCD installs or starts nothing without asking. A "New device detected" notification offers
   *Use as screen* and *Never for this device*. If you ignore it, nothing happens. The answer is remembered for this
   device and can be changed in the menu under *Devices*. Devices that already have the USBCD app count as allowed.
-  Emulators and wireless debugging are never touched (except in the
-  [emulator test mode](#testing-in-the-emulator) for development).
+  Emulators and wireless debugging are never touched.
 * For allowed devices the app opens automatically when connected; Windows shows "Tablet connected".
 * Notifications come from "USBCD" with its logo; status messages are silent, errors play a sound and offer "Open log".
 * **Wallpaper:** Windows often loses the wallpaper when virtual monitors are added or removed (black desktop). USBCD
@@ -387,17 +386,6 @@ That way everyone builds with exactly the same files.
 If Android Studio is missing or the `android` folder was never synced, the setup is still created, but **without the
 tablet app** – the script shows a warning. You can also install the tablet app directly from Android Studio
 (open the `android` folder → ▶ Run).
-
-### Testing in the emulator
-
-To check the tablet app on other Android versions and screen sizes, USBCD can treat an Android emulator from Android
-Studio like a tablet. This is meant for development only and is always off otherwise:
-
-1. In Android Studio, create and start a tablet device under *Device Manager*.
-2. Quit USBCD, then run `$env:USBCD_EMULATOR = "1"; & "C:\Program Files\USBCD\USBCD.exe"` in PowerShell.
-3. The log says "Testmodus: Android-Emulatoren werden wie Tablets behandelt". The emulator shows up like a new device.
-
-The emulator decodes in software and has no pen. Touch can be tested with the mouse in the emulator window.
 
 ## Project structure
 

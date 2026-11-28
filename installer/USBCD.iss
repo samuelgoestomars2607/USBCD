@@ -42,7 +42,7 @@ MinVersion=10.0.22000
 OutputDir=Output
 OutputBaseFilename=USBCD-Setup-{#AppVersion}
 SetupIconFile=USBCD.ico
-UninstallDisplayIcon={app}\USBCD.ico
+UninstallDisplayIcon={app}\USBCD-app.ico
 UninstallDisplayName={#AppName}
 Compression=lzma2/max
 SolidCompression=yes
@@ -124,6 +124,8 @@ Source: "diagnose.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "deps\USBCD.apk"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "deps\USBCD.apk.version"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "USBCD.ico"; DestDir: "{app}"; Flags: ignoreversion
+; App-Symbol für Startmenü und „Apps“: nur das Croissant, in hellem und dunklem Modus gut sichtbar
+Source: "USBCD-app.ico"; DestDir: "{app}"; Flags: ignoreversion
 ; Symbole für den Infobereich: dunkle bzw. helle Taskleiste
 Source: "USBCD-tray.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "USBCD-tray-light.ico"; DestDir: "{app}"; Flags: ignoreversion
@@ -137,9 +139,9 @@ Source: "..\README.md"; DestDir: "{app}"; DestName: "README.md"; Flags: ignoreve
 
 [Icons]
 ; startet USBCD bzw. lässt die laufende Instanz ihre Info-Blase zeigen
-Name: "{autoprograms}\USBCD"; Filename: "{app}\{#HostExe}"; Parameters: "--show"; IconFilename: "{app}\USBCD.ico"; Comment: "{cm:IconComment}"; AppUserModelID: "Samuel.USBCD"
-Name: "{autoprograms}\{cm:IconSettings}"; Filename: "{app}\{#HostExe}"; Parameters: "--open-folder"; IconFilename: "{app}\USBCD.ico"
-Name: "{autoprograms}\{cm:IconDiagnose}"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\diagnose.ps1"""; IconFilename: "{app}\USBCD.ico"
+Name: "{autoprograms}\USBCD"; Filename: "{app}\{#HostExe}"; Parameters: "--show"; IconFilename: "{app}\USBCD-app.ico"; Comment: "{cm:IconComment}"; AppUserModelID: "Samuel.USBCD"
+Name: "{autoprograms}\{cm:IconSettings}"; Filename: "{app}\{#HostExe}"; Parameters: "--open-folder"; IconFilename: "{app}\USBCD-app.ico"
+Name: "{autoprograms}\{cm:IconDiagnose}"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\diagnose.ps1"""; IconFilename: "{app}\USBCD-app.ico"
 
 [Registry]
 ; Autostart-Eintrag (legt USBCD.exe --autostart an) beim Deinstallieren entfernen

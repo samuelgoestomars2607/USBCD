@@ -184,8 +184,7 @@ USBCD läuft als **Symbol im Infobereich der Taskleiste** (ggf. unter ^). Klick 
 * **Neues Gerät:** USBCD installiert oder startet nichts ungefragt. Es erscheint die Benachrichtigung „Neues Gerät
   erkannt“ mit *Als Bildschirm verwenden* und *Nie für dieses Gerät*. Ignorierst du sie, passiert nichts. Die Antwort
   gilt dauerhaft für dieses Gerät und ist im Menü unter *Geräte* änderbar. Geräte, auf denen die USBCD-App schon
-  installiert ist, gelten als zugelassen. Emulatoren und WLAN-Debugging werden nie angefasst (Ausnahme:
-  der [Testmodus für Emulatoren](#im-emulator-testen) beim Entwickeln).
+  installiert ist, gelten als zugelassen. Emulatoren und WLAN-Debugging werden nie angefasst.
 * Bei zugelassenen Geräten öffnet sich die App beim Anstecken automatisch; Windows meldet „Tablet verbunden“.
 * Benachrichtigungen kommen von „USBCD“ mit Logo; Statusmeldungen leise, Fehler mit Ton und „Log öffnen“.
 * **Hintergrundbild:** Windows verliert beim Hinzufügen/Entfernen virtueller Monitore gern das Hintergrundbild
@@ -395,17 +394,6 @@ So baut jeder mit exakt denselben Dateien.
 Fehlt Android Studio oder wurde der Ordner `android` nie synchronisiert, entsteht das Setup trotzdem, aber **ohne
 Tablet-App** – das Skript warnt dann. Die Tablet-App lässt sich auch direkt über Android Studio installieren
 (Ordner `android` öffnen → ▶ Run).
-
-### Im Emulator testen
-
-Um die Tablet-App auf anderen Android-Versionen und Bildschirmgrößen zu prüfen, kann USBCD einen Android-Emulator
-aus Android Studio wie ein Tablet behandeln. Das ist nur zum Entwickeln gedacht und sonst immer aus:
-
-1. In Android Studio unter *Device Manager* ein Tablet-Gerät anlegen und starten.
-2. USBCD beenden, dann in PowerShell `$env:USBCD_EMULATOR = "1"; & "C:\Program Files\USBCD\USBCD.exe"` ausführen.
-3. Im Log steht „Testmodus: Android-Emulatoren werden wie Tablets behandelt“. Der Emulator erscheint wie ein neues Gerät.
-
-Der Emulator dekodiert per Software und hat keinen Stift. Touch lässt sich mit der Maus im Emulator-Fenster testen.
 
 ## Aufbau
 
