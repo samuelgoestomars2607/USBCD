@@ -317,6 +317,20 @@ begin
   Result := '';
 end;
 
+// /VERYSILENT (z. B. winget): Installation ohne Menschen davor – USBCD danach nicht selbst
+// starten. Sonst laufen USBCD und sein adb weiter, und wer auf das Ende der Installation
+// mitsamt allen gestarteten Programmen wartet (winget-Prüfung, Start-Process -Wait),
+// wartet ewig. Die Updates aus USBCD laufen mit /SILENT und starten USBCD wie gewohnt neu.
+function VerySilent: Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/VERYSILENT') = 0 then
+      Result := True;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Host, Details: String;
@@ -357,7 +371,8 @@ begin
     ExecAsOriginalUser(Host, '--autostart on', '', SW_HIDE, ewWaitUntilTerminated, R)
   else
     ExecAsOriginalUser(Host, '--autostart off', '', SW_HIDE, ewWaitUntilTerminated, R);
-  ExecAsOriginalUser(Host, '', '', SW_SHOWNORMAL, ewNoWait, R);
+  if not VerySilent then
+    ExecAsOriginalUser(Host, '', '', SW_SHOWNORMAL, ewNoWait, R);
 end;
 
 function NeedRestart(): Boolean;
