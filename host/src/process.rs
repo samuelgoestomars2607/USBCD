@@ -311,22 +311,46 @@ pub fn output_within(
     cmd: &mut Command,
     limit: std::time::Duration,
 ) -> std::io::Result<(std::process::ExitStatus, Vec<u8>)> {
+    output_within_err(cmd, limit).map(|(st, out, _)| (st, out))
+}
+
+/// Wie [`output_within`], liefert zusätzlich die Fehlerausgabe (für die Log-Zeile).
+pub fn output_within_err(
+    cmd: &mut Command,
+    limit: std::time::Duration,
+) -> std::io::Result<(std::process::ExitStatus, Vec<u8>, Vec<u8>)> {
     use std::io::Read;
     use std::process::Stdio;
     may_spawn()?;
     let mut child = cmd
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .spawn()?;
-    let (tx, rx) = std::sync::mpsc::channel();
-    if let Some(mut p) = child.stdout.take() {
-        std::thread::spawn(move || {
-            let mut buf = Vec::new();
-            let _ = p.read_to_end(&mut buf);
-            let _ = tx.send(buf);
-        });
-    }
+    // beide Ausgaben in eigenen Threads lesen, sonst kann ein volles Rohr das Programm anhalten
+    let read = |p: Option<Box<dyn Read + Send>>| {
+        let (tx, rx) = std::sync::mpsc::channel();
+        if let Some(mut p) = p {
+            std::thread::spawn(move || {
+                let mut buf = Vec::new();
+                let _ = p.read_to_end(&mut buf);
+                let _ = tx.send(buf);
+            });
+        }
+        rx
+    };
+    let rx_out = read(
+        child
+            .stdout
+            .take()
+            .map(|p| Box::new(p) as Box<dyn Read + Send>),
+    );
+    let rx_err = read(
+        child
+            .stderr
+            .take()
+            .map(|p| Box::new(p) as Box<dyn Read + Send>),
+    );
     let start = std::time::Instant::now();
     let mut pause = std::time::Duration::from_millis(2);
     let status = loop {
@@ -344,8 +368,8 @@ pub fn output_within(
         std::thread::sleep(pause);
         pause = (pause * 2).min(std::time::Duration::from_millis(50));
     };
-    let out = rx
-        .recv_timeout(std::time::Duration::from_secs(2))
-        .unwrap_or_default();
-    Ok((status, out))
+    let wait = std::time::Duration::from_secs(2);
+    let out = rx_out.recv_timeout(wait).unwrap_or_default();
+    let err = rx_err.recv_timeout(wait).unwrap_or_default();
+    Ok((status, out, err))
 }

@@ -53,6 +53,15 @@ pub fn enable() -> Result<()> {
             crate::log!("Autostart eingerichtet (Aufgabenplanung): {}", command_line());
             Ok(())
         }
+        Err(e) if current_task().is_some_and(|x| xml_enabled(&x) && runs_exe(&x, &exe())) => {
+            // z. B. beim Update: Windows lässt die Aufgabe nicht erneuern, die vorhandene
+            // startet aber schon genau dieses Programm – also behalten
+            remove_run();
+            crate::log!(
+                "Autostart: Aufgabe ließ sich nicht erneuern ({e:#}) – die vorhandene bleibt, sie startet USBCD wie bisher"
+            );
+            Ok(())
+        }
         Err(e) => {
             crate::log!(
                 "Autostart über die Aufgabenplanung nicht möglich ({e:#}) – Rückfall auf den Autostart-Eintrag"
@@ -167,16 +176,25 @@ fn task_name() -> Option<String> {
 }
 
 fn task_enabled() -> bool {
-    let Some(name) = task_name() else {
-        return false;
-    };
+    current_task().is_some_and(|x| xml_enabled(&x))
+}
+
+/// Beschreibung der vorhandenen Aufgabe dieses Nutzers (XML), falls es eine gibt.
+fn current_task() -> Option<String> {
+    let name = task_name()?;
     match crate::process::output_within(
         crate::process::command(&schtasks()).args(["/Query", "/TN", &name, "/XML", "ONE"]),
         LIMIT,
     ) {
-        Ok((st, out)) => st.success() && xml_enabled(&decode(&out)),
-        Err(_) => false,
+        Ok((st, out)) if st.success() => Some(decode(&out)),
+        _ => None,
     }
+}
+
+/// Startet die Aufgabe genau dieses Programm? (Groß-/Kleinschreibung egal wie bei Windows-Pfaden)
+fn runs_exe(xml: &str, exe: &str) -> bool {
+    let want = format!("<command>{}</command>", esc(exe)).to_lowercase();
+    xml.to_lowercase().contains(&want)
 }
 
 fn create_task() -> Result<()> {
@@ -193,7 +211,7 @@ fn create_task() -> Result<()> {
     let mut bytes = vec![0xFF, 0xFE];
     bytes.extend(xml.encode_utf16().flat_map(u16::to_le_bytes));
     std::fs::write(&file, bytes).context("Aufgabenbeschreibung nicht schreibbar")?;
-    let r = crate::process::output_within(
+    let r = crate::process::output_within_err(
         crate::process::command(&schtasks()).args([
             "/Create",
             "/TN",
@@ -205,9 +223,13 @@ fn create_task() -> Result<()> {
         LIMIT,
     );
     let _ = std::fs::remove_file(&file);
-    let (st, _) = r.context("schtasks")?;
+    let (st, out, err) = r.context("schtasks")?;
     if !st.success() {
-        bail!("schtasks meldet Fehler {}", st.code().unwrap_or(-1));
+        let code = st.code().unwrap_or(-1);
+        match message(&err).or_else(|| message(&out)) {
+            Some(m) => bail!("schtasks meldet Fehler {code}: {m}"),
+            None => bail!("schtasks meldet Fehler {code}"),
+        }
     }
     Ok(())
 }
@@ -303,6 +325,46 @@ fn decode(b: &[u8]) -> String {
     } else {
         String::from_utf8_lossy(b).into_owned()
     }
+}
+
+/// Fehlermeldung von schtasks für die Log-Zeile: erste nicht leere Zeile, höchstens 200 Zeichen.
+/// Ohne Byte-Reihenfolge-Marke schreibt schtasks in der OEM-Codepage der Konsole.
+fn message(b: &[u8]) -> Option<String> {
+    let text = if b.starts_with(&[0xFF, 0xFE]) || std::str::from_utf8(b).is_ok() {
+        decode(b)
+    } else {
+        oem(b)
+    };
+    let line = text.lines().map(str::trim).find(|l| !l.is_empty())?;
+    Some(line.chars().take(200).collect())
+}
+
+#[cfg(not(windows))]
+fn oem(b: &[u8]) -> String {
+    String::from_utf8_lossy(b).into_owned()
+}
+
+#[cfg(windows)]
+fn oem(b: &[u8]) -> String {
+    use windows_sys::Win32::Globalization::{MultiByteToWideChar, CP_OEMCP};
+    if b.is_empty() || b.len() > i32::MAX as usize {
+        return String::new();
+    }
+    let mut w = vec![0u16; b.len()];
+    let n = unsafe {
+        MultiByteToWideChar(
+            CP_OEMCP,
+            0,
+            b.as_ptr(),
+            b.len() as i32,
+            w.as_mut_ptr(),
+            w.len() as i32,
+        )
+    };
+    if n <= 0 {
+        return String::from_utf8_lossy(b).into_owned();
+    }
+    String::from_utf16_lossy(&w[..n as usize])
 }
 
 /// Namen der USBCD-Autostart-Aufgaben aus `schtasks /Query /FO CSV /NH`.
@@ -469,5 +531,29 @@ mod tests {
         u16b.extend("<Task>ä</Task>".encode_utf16().flat_map(u16::to_le_bytes));
         assert_eq!(decode(&u16b), "<Task>ä</Task>");
         assert_eq!(decode(b"<Task/>"), "<Task/>");
+    }
+
+    #[test]
+    fn error_message_for_log() {
+        assert_eq!(
+            message(b"\r\nFEHLER: Zugriff verweigert\r\nweitere Zeile\r\n").as_deref(),
+            Some("FEHLER: Zugriff verweigert")
+        );
+        assert_eq!(message(b" \r\n"), None);
+        assert_eq!(message(&[b'x'; 300]).map(|m| m.len()), Some(200));
+    }
+
+    #[test]
+    fn existing_task_runs_this_program() {
+        let x = task_xml(
+            "S-1-5-21-1-2-3-1001",
+            r"C:\Program Files\USBCD\USBCD.exe",
+            r"C:\Program Files\USBCD",
+        );
+        assert!(runs_exe(&x, r"C:\Program Files\USBCD\USBCD.exe"));
+        assert!(runs_exe(&x, r"c:\program files\usbcd\usbcd.exe"));
+        assert!(!runs_exe(&x, r"D:\USBCD\USBCD.exe"));
+        let y = task_xml("S-1", r"C:\A & B\USBCD.exe", r"C:\A & B");
+        assert!(runs_exe(&y, r"C:\A & B\USBCD.exe"));
     }
 }
