@@ -1107,7 +1107,7 @@ fn is_native(device: &str, w: u32, h: u32) -> bool {
 }
 
 /// Liest, was das Tablet auf der Video-Verbindung zurückschickt: Touch/Stift, PONG,
-/// Lautstärketasten und die Bilder der Selfie-Kamera (Webcam).
+/// Lautstärketasten und die Bilder der Tablet-Kamera (Webcam).
 /// So lange darf das Tablet schweigen, nachdem es auf den ersten PING geantwortet hat
 /// (es antwortet sonst jede Sekunde).
 const IDLE: Duration = Duration::from_secs(30);
@@ -1169,6 +1169,7 @@ impl InputReader {
                     crate::proto::T_PONG => video::on_pong(&p),
                     crate::proto::T_CAM_STATE => crate::camera::on_tablet_state(&p),
                     crate::proto::T_CAM_DATA => crate::camera::on_tablet_data(&p),
+                    crate::proto::T_CAM_LIST => crate::camera::on_tablet_cameras(&p),
                     crate::proto::T_VOLUME_KEY => crate::audio::volume_key(&p),
                     crate::proto::T_DECODER => on_decoder_report(&p),
                     crate::proto::T_KEY_REQUEST => on_key_request(),
@@ -1203,6 +1204,14 @@ impl Drop for InputReader {
 /// gesperrt wird, und wieder ein, wenn er zurückkommt. Bild und Ton laufen weiter.
 /// Gerade verbundenes Tablet (adb-Pfad, Seriennummer) – fürs Herunterfahren.
 static ACTIVE: std::sync::Mutex<Option<(String, String)>> = std::sync::Mutex::new(None);
+
+/// Seriennummer des gerade verbundenen Tablets (z. B. für die Kamera-Auswahl je Gerät).
+pub fn active_serial() -> Option<String> {
+    ACTIVE
+        .lock()
+        .ok()
+        .and_then(|g| g.as_ref().map(|(_, s)| s.clone()))
+}
 
 struct ActiveDevice;
 
@@ -1355,6 +1364,12 @@ impl LayoutWatcher {
             // erst warten, bis Windows und USBCD mit dem Anordnen fertig sind
             let mut last = None;
             let mut size: Option<(u32, u32)> = None;
+            // Lage direkt nach dem Verbinden. Liegt das Tablet dann nicht an der gemerkten
+            // Stelle (Windows hat sie nicht übernommen und sie passte nicht), ist das eine
+            // Notlösung – die soll die Wunsch-Position nicht überschreiben. Gemerkt wird
+            // dann erst, wenn der Nutzer das Tablet selbst verschiebt.
+            let mut initial = None;
+            let mut free = false;
             let mut waited = 0;
             while !flag.load(Ordering::Relaxed) && !crate::state::shutdown() {
                 std::thread::sleep(Duration::from_millis(500));
@@ -1374,8 +1389,24 @@ impl LayoutWatcher {
                     }
                     size = Some(now);
                 }
+                if last == Some(p) {
+                    let saved = crate::config::current().display_position;
+                    match initial {
+                        None => {
+                            initial = Some(p);
+                            free = saved.is_none_or(|s| s == p);
+                            if !free {
+                                crate::log!(
+                                    "Tablet-Monitor liegt nicht an der gemerkten Stelle – die gemerkte bleibt, bis du ihn verschiebst"
+                                );
+                            }
+                        }
+                        Some(i) if i != p => free = true,
+                        _ => {}
+                    }
+                }
                 // erst übernehmen, wenn zwei Abfragen hintereinander gleich sind
-                if last == Some(p) && crate::config::current().display_position != Some(p) {
+                if free && last == Some(p) && crate::config::current().display_position != Some(p) {
                     if flag.load(Ordering::Relaxed) {
                         break;
                     }

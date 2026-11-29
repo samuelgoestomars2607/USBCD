@@ -11,9 +11,10 @@
 //!   PC → Tablet  VIDEO   [flags u8][pts µs u64][Annex-B-Daten]
 //!   PC → Tablet  SETTINGS JSON {brightness: 0.05–1.0}
 //!                        flags: 1 = Schlüsselbild, 2 = Codec-Konfiguration
-//!   PC → Tablet  CAM     JSON {enabled,on,width,height,fps,key} – Webcam (camera.rs)
+//!   PC → Tablet  CAM     JSON {enabled,on,width,height,fps,key,camera} – Webcam (camera.rs)
 //!   Tablet → PC  CAM_STATE JSON {state,rotation,width,height}
-//!   Tablet → PC  CAM_DATA  [flags u8][H.264 Annex-B] der Selfie-Kamera
+//!   Tablet → PC  CAM_DATA  [flags u8][H.264 Annex-B] der Webcam-Kamera
+//!   Tablet → PC  CAM_LIST  JSON {cameras:[{id,facing,mm}]} – Kameras fürs Menü (camera.rs)
 //!   Tablet → PC  VOLUME_KEY [Taste u8: 1 lauter, 2 leiser, 3 stumm] (audio.rs)
 //!   PC → Tablet  VOLUME  JSON {level: 0–100, muted} – Anzeige nach einem Tastendruck
 //!   Tablet → PC  DECODER JSON {prompt} – gibt der Dekoder jedes Bild sofort aus? (session.rs)
@@ -45,9 +46,9 @@ pub const T_AFMT: u8 = 0x10;
 pub const T_PCM: u8 = 0x11;
 /// PC → Tablet: Webcam-Steuerung
 pub const T_CAM: u8 = 0x12;
-/// Tablet → PC: Zustand der Selfie-Kamera
+/// Tablet → PC: Zustand der Webcam-Kamera
 pub const T_CAM_STATE: u8 = 0x13;
-/// Tablet → PC: H.264-Daten der Selfie-Kamera
+/// Tablet → PC: H.264-Daten der Webcam-Kamera
 pub const T_CAM_DATA: u8 = 0x14;
 /// Tablet → PC: Lautstärketaste des Tablets
 pub const T_VOLUME_KEY: u8 = 0x15;
@@ -61,6 +62,8 @@ pub const T_KEY_REQUEST: u8 = 0x18;
 pub const T_STILL: u8 = 0x19;
 /// Tablet → PC: Selbsttest der App nach der Anmeldung (JSON, höchstens 8 KB, nur fürs Log)
 pub const T_SELFTEST: u8 = 0x1A;
+/// Tablet → PC: Kameras, die als Webcam taugen (JSON, siehe camera.rs)
+pub const T_CAM_LIST: u8 = 0x1B;
 
 pub const VF_KEY: u8 = 1;
 pub const VF_CONFIG: u8 = 2;
@@ -380,6 +383,7 @@ pub(crate) mod kotlin_sync {
             ("T_KEY_REQUEST", T_KEY_REQUEST),
             ("T_STILL", T_STILL),
             ("T_SELFTEST", T_SELFTEST),
+            ("T_CAM_LIST", T_CAM_LIST),
             ("VF_KEY", VF_KEY),
             ("VF_CONFIG", VF_CONFIG),
         ];

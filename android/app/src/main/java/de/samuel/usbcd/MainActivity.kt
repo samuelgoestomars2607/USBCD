@@ -157,7 +157,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         ).also { it.start() }
         updateRotation()
         getSystemService(DisplayManager::class.java)?.registerDisplayListener(displayListener, ui)
-        // Webcam: nur die Selfie-Kamera, nur solange der PC sie anfordert
+        // Webcam: die Selfie-Kamera oder die am PC gewählte, nur solange der PC sie anfordert
         camera = TabletCamera(
             this,
             send = { type, payload -> server?.send(type, payload) ?: false },

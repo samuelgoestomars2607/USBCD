@@ -88,7 +88,7 @@ may still be able to do it. Found a mistake? Please open an issue.
 | **Touch** | yes | ? | [yes](https://www.spacedesk.net/#:~:text=touchscreen%20%2F%20touchpad) | [gestures](https://www.duetdisplay.com/inapp/android-pricing#:~:text=Gesture%20support) | ? | [yes](https://www.samsung.com/ca/support/mobile-devices/how-to-use-a-second-screen-on-your-tablet/#:~:text=tablet%27s%20touch%20screen) |
 | **Pen with pressure** | yes (S Pen) | [yes](https://play.google.com/store/apps/details?id=com.kelocube.mirrorclient#:~:text=pressure%2Dsensitive%20styluses) | [yes](https://www.spacedesk.net/#:~:text=pressure%20sensitive%20stylus%20pen) | ? | ? | ? ([pen input yes](https://apps.microsoft.com/detail/9pltxw5dx5kb)) |
 | **Sound on the tablet** | yes | ? | [yes](https://www.spacedesk.net/#:~:text=audio%20%2F%20sound) | ? | ? | ? |
-| **Tablet camera as webcam** | yes (front camera) | ? | [no, planned](https://www.spacedesk.net/#:~:text=webcam%20support) | ? | ? | ? |
+| **Tablet camera as webcam** | yes (front or rear camera) | ? | [no, planned](https://www.spacedesk.net/#:~:text=webcam%20support) | ? | ? | ? |
 | **Connection secured** | mutual authentication; only over the USB cable, not encrypted | ? | [encryption only in the business version, only over the network](https://www.spacedesk.net/#:~:text=password%20protection%20and%20encryption) | ? | [end-to-end encryption](https://www.deskreen.com#:~:text=End%2Dto%2Dend%20encryption) | ? |
 
 To be fair: USBCD has no Wi-Fi mode and only runs on Windows 11. If you need either, spacedesk or SuperDisplay are the
@@ -157,8 +157,9 @@ no account.
 * **The only internet connection** is the [update check](#updates) on GitHub. Like any website visit, GitHub sees
   your IP address; GitHub's privacy statement applies to that. To turn it off: menu → *Check for updates
   automatically*.
-* **Webcam:** only the front camera and only when you turn on *Tablet selfie camera as webcam*. Only the app in which
-  you choose "USBCD Tablet Webcam" gets the pictures.
+* **Webcam:** only when you turn on *Tablet camera as webcam*, and only the camera you picked – the front camera
+  unless you choose another one under *Camera for the webcam*. Only the app in which you choose "USBCD Tablet
+  Webcam" gets the pictures.
 * **Settings and log** (`usbcd.toml`, `usbcd.log`, `diagnose.txt`) stay on your PC under `%LOCALAPPDATA%\USBCD`.
   They only leave it if you pass them on yourself, e.g. in an issue.
 
@@ -191,7 +192,7 @@ To build the setup yourself, see [Building from source](#building-from-source).
 USBCD runs as an **icon in the notification area** (possibly under ^). Click it to open the menu:
 
 <p align="center">
-  <img src="docs/usbcd-tray.gif" width="100%" alt="The USBCD tray menu: turning on the tablet selfie camera as a webcam">
+  <img src="docs/usbcd-tray.gif" width="100%" alt="The USBCD tray menu: turning on the tablet camera as a webcam">
 </p>
 
 | Menu item | Effect |
@@ -205,7 +206,8 @@ USBCD runs as an **icon in the notification area** (possibly under ^). Click it 
 | Pen side button | Right-click (default, also by clicking in the air) · Eraser while held |
 | Info overlay on the tablet | frames/s, data rate, decode time and USB round trip at the top left (default: off) |
 | Turn tablet off and on with the PC screen | when the PC screen turns off or the PC is locked, the tablet display turns off too – and back on (default: on) |
-| Tablet selfie camera as webcam | adds the camera “USBCD Tablet Webcam” to Windows (default: off) – see below |
+| Tablet camera as webcam | adds the camera “USBCD Tablet Webcam” to Windows (default: off) – see below |
+| Camera for the webcam | only if the tablet has more than one suitable camera: front camera (default), rear camera, other focal lengths – remembered per tablet |
 | “Do not disturb” on the tablet while it is a monitor | no notifications over the picture; afterwards as before. Needs a one-time permission on the tablet (default: off) |
 | Tablet volume buttons control the tablet speakers | the tablet buttons turn “USBCD Tablet Speakers” in Windows up/down, shown on the tablet (default: on) |
 | Switch tablet off (picture and sound) | removes the tablet monitor and turns the tablet display off without unplugging; the same item switches it back on |
@@ -263,9 +265,12 @@ pen is lifted.
 * Samsung opens "Air Command" when the S Pen button is pressed while hovering. If the button should only act in
   Windows, turn that off under *Settings → Advanced features → S Pen → Air Command*.
 
-**Webcam:** with *Tablet selfie camera as webcam*, Windows 11 gets the camera “USBCD Tablet Webcam”. You pick it
-yourself in each app (Teams, Discord, Zoom, browser, Windows Camera app) – USBCD never makes it the default camera and
-only ever uses the front camera, never the rear camera.
+**Webcam:** with *Tablet camera as webcam*, Windows 11 gets the camera “USBCD Tablet Webcam”. You pick it yourself
+in each app (Teams, Discord, Zoom, browser, Windows Camera app) – USBCD never makes it the default camera.
+* Which camera: the front camera, unless you choose another one under *Camera for the webcam* (only shown if the
+  tablet has more than one). USBCD remembers the choice per tablet. Infrared, depth and black-and-white cameras are
+  not listed. Many devices only offer apps one rear camera, even if they have several lenses.
+* The webcam is remembered too: turn it on once, and it is there again every time you plug the tablet back in.
 * The tablet camera only runs while an app actually uses the webcam (Android then shows the green camera dot).
   Otherwise it is off.
 * The first time, the tablet asks once “Allow camera access?”.
@@ -318,7 +323,8 @@ shows the changes of the installed version.
 | `pen_button` | `"right_click"` | S Pen side button: `right_click` / `eraser` (also in the menu) |
 | `show_stats` | `false` | info overlay on the tablet (also in the menu) |
 | `follow_pc_power` | `true` | tablet display off/on together with the PC screen (also in the menu) |
-| `webcam` | `false` | tablet front camera as a webcam (also in the menu) |
+| `webcam` | `false` | tablet camera as a webcam (also in the menu) |
+| `webcam_camera` | – | per tablet under `[devices.…]`: camera for the webcam (set in the menu); delete the line = front camera |
 | `tablet_dnd` | `false` | "Do not disturb" on the tablet while it is a monitor (also in the menu) |
 | `tablet_volume_keys` | `true` | the tablet's volume keys control the tablet speakers (also in the menu) |
 | `sparse_frames` | `true` | send frames only when something changes – only for tablets whose decoder outputs every frame immediately (the app checks this itself); saves GPU, USB and tablet battery |

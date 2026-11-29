@@ -5,7 +5,6 @@ import android.app.ActivityManager
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
-import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioFormat
 import android.media.AudioManager
@@ -76,14 +75,15 @@ object SelfTest {
             (if (min > 0) "ok" else "kein Ausgang ($min)") +
                 ", eigene Rate $rate Hz, niedrige Latenz: " + if (ll) "ja" else "nein"
         }
-        check("frontkamera") {
-            val cm = ctx.getSystemService(CameraManager::class.java)
-            val front = cm.cameraIdList.any {
-                cm.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) ==
-                    CameraCharacteristics.LENS_FACING_FRONT
-            }
+        check("kameras") {
+            // die Kameras, die im Menü „Kamera für die Webcam“ stehen
+            val scan = CameraList.scan(ctx.getSystemService(CameraManager::class.java))
             val perm = ctx.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-            (if (front) "ja" else "nein") + ", Erlaubnis: " + if (perm) "ja" else "nein"
+            val list = scan.cams.joinToString { c ->
+                (if (c.facing == CameraList.FRONT) "vorn" else "hinten") + (c.mm?.let { " $it mm" } ?: "")
+            }.ifEmpty { "keine" }
+            list + (if (scan.hidden > 0) ", ausgeblendet: ${scan.hidden}" else "") +
+                ", Erlaubnis: " + if (perm) "ja" else "nein"
         }
         check("nicht_stoeren") {
             val nm = ctx.getSystemService(NotificationManager::class.java)

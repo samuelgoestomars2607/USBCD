@@ -114,8 +114,9 @@ pub struct Config {
     pub show_stats: bool,
     /// Tablet-Display aus, wenn der PC-Bildschirm ausgeht oder der PC gesperrt wird
     pub follow_pc_power: bool,
-    /// Selfie-Kamera des Tablets als Webcam „USBCD Tablet Webcam“ anbieten (nie als
-    /// Standardkamera; die Tablet-Kamera läuft nur, während eine App sie benutzt)
+    /// Kamera des Tablets als Webcam „USBCD Tablet Webcam“ anbieten (nie als Standard-
+    /// kamera; die Tablet-Kamera läuft nur, während eine App sie benutzt). Welche Kamera:
+    /// `webcam_camera` beim jeweiligen Gerät, sonst die Frontkamera.
     pub webcam: bool,
     /// „Nicht stören“ auf dem Tablet, solange es als Monitor läuft (braucht einmal die
     /// Erlaubnis auf dem Tablet; danach wird der vorherige Zustand wiederhergestellt)
@@ -157,6 +158,10 @@ pub struct KnownDevice {
     /// (gilt für eine App-/Android-Version und höchstens 14 Tage; Zeile löschen = neu probieren)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stream_fallback: Option<crate::ladder::Fallback>,
+    /// Kamera des Tablets für die Webcam (ID wie Android sie meldet; gewählt im Menü
+    /// „Kamera für die Webcam“). Fehlt die Zeile, nimmt USBCD die Frontkamera.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub webcam_camera: Option<String>,
 }
 
 fn is_zero(v: &u32) -> bool {

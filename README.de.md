@@ -89,7 +89,7 @@ steht nichts dazu – das Programm kann es trotzdem können. Fehler gefunden? Bi
 | **Touch** | ja | ? | [ja](https://www.spacedesk.net/#:~:text=touchscreen%20%2F%20touchpad) | [Gesten](https://www.duetdisplay.com/inapp/android-pricing#:~:text=Gesture%20support) | ? | [ja](https://www.samsung.com/ca/support/mobile-devices/how-to-use-a-second-screen-on-your-tablet/#:~:text=tablet%27s%20touch%20screen) |
 | **Stift mit Druckstufen** | ja (S Pen) | [ja](https://play.google.com/store/apps/details?id=com.kelocube.mirrorclient#:~:text=pressure%2Dsensitive%20styluses) | [ja](https://www.spacedesk.net/#:~:text=pressure%20sensitive%20stylus%20pen) | ? | ? | ? ([Stifteingabe ja](https://apps.microsoft.com/detail/9pltxw5dx5kb)) |
 | **Ton aufs Tablet** | ja | ? | [ja](https://www.spacedesk.net/#:~:text=audio%20%2F%20sound) | ? | ? | ? |
-| **Tablet-Kamera als Webcam** | ja (Frontkamera) | ? | [nein, geplant](https://www.spacedesk.net/#:~:text=webcam%20support) | ? | ? | ? |
+| **Tablet-Kamera als Webcam** | ja (Front- oder Rückkamera) | ? | [nein, geplant](https://www.spacedesk.net/#:~:text=webcam%20support) | ? | ? | ? |
 | **Verbindung abgesichert** | gegenseitige Anmeldung; nur über das USB-Kabel, nicht verschlüsselt | ? | [Verschlüsselung nur in der Business-Version, nur im Netzwerk](https://www.spacedesk.net/#:~:text=password%20protection%20and%20encryption) | ? | [Ende-zu-Ende-Verschlüsselung](https://www.deskreen.com#:~:text=End%2Dto%2Dend%20encryption) | ? |
 
 Zur Fairness: USBCD kann kein WLAN und läuft nur unter Windows 11. Wer das braucht, ist mit spacedesk oder
@@ -162,8 +162,9 @@ Konto.
 * **Einzige Verbindung ins Internet** ist die [Update-Prüfung](#updates) bei GitHub. GitHub sieht dabei wie bei
   jedem Webseitenaufruf deine IP-Adresse; dafür gilt die Datenschutzerklärung von GitHub. Ausschalten: Menü →
   *Automatisch nach Updates suchen*.
-* **Webcam:** nur die Frontkamera und nur, wenn du *Selfie-Kamera des Tablets als Webcam* einschaltest. Die Bilder
-  bekommt nur die App, in der du „USBCD Tablet Webcam“ auswählst.
+* **Webcam:** nur, wenn du *Kamera des Tablets als Webcam* einschaltest, und nur die Kamera, die du gewählt hast –
+  die Frontkamera, außer du wählst unter *Kamera für die Webcam* eine andere. Die Bilder bekommt nur die App, in der
+  du „USBCD Tablet Webcam“ auswählst.
 * **Einstellungen und Log** (`usbcd.toml`, `usbcd.log`, `diagnose.txt`) liegen nur auf deinem PC unter
   `%LOCALAPPDATA%\USBCD`. Sie verlassen ihn nur, wenn du sie selbst weitergibst, z. B. in einem Issue.
 
@@ -196,7 +197,7 @@ Wer das Setup selbst bauen möchte: siehe [Selbst bauen](#selbst-bauen).
 USBCD läuft als **Symbol im Infobereich der Taskleiste** (ggf. unter ^). Klick darauf öffnet das Menü:
 
 <p align="center">
-  <img src="docs/usbcd-tray.gif" width="100%" alt="Das USBCD-Menü im Infobereich: Selfie-Kamera des Tablets als Webcam einschalten">
+  <img src="docs/usbcd-tray.gif" width="100%" alt="Das USBCD-Menü im Infobereich: Kamera des Tablets als Webcam einschalten">
 </p>
 
 | Menüpunkt | Wirkung |
@@ -210,7 +211,8 @@ USBCD läuft als **Symbol im Infobereich der Taskleiste** (ggf. unter ^). Klick 
 | Seitentaste des Stifts | Rechtsklick (Standard, auch per Klick in der Luft) · Radierer, solange gedrückt |
 | Info-Anzeige auf dem Tablet | Bilder/s, Datenrate, Dekodierzeit und USB-Laufzeit oben links (Standard: aus) |
 | Tablet mit dem PC-Bildschirm aus- und einschalten | Geht der PC-Bildschirm aus oder wird der PC gesperrt, geht auch das Tablet-Display aus – und wieder an (Standard: an) |
-| Selfie-Kamera des Tablets als Webcam | legt in Windows die Kamera „USBCD Tablet Webcam“ an (Standard: aus) – siehe unten |
+| Kamera des Tablets als Webcam | legt in Windows die Kamera „USBCD Tablet Webcam“ an (Standard: aus) – siehe unten |
+| Kamera für die Webcam | nur, wenn das Tablet mehr als eine passende Kamera hat: Frontkamera (Standard), Rückkamera, andere Brennweiten – wird je Tablet gemerkt |
 | „Nicht stören“ auf dem Tablet, solange es Monitor ist | keine Benachrichtigungen über dem Bild; danach wie vorher. Braucht einmal die Erlaubnis auf dem Tablet (Standard: aus) |
 | Lautstärketasten des Tablets regeln den Tablet-Lautsprecher | die Tasten am Tablet stellen „USBCD Tablet Lautsprecher“ in Windows lauter/leiser, mit Anzeige auf dem Tablet (Standard: an) |
 | Tablet ausschalten (Bild und Ton) | Tablet-Monitor weg, Tablet-Display aus, ohne das Kabel zu ziehen; derselbe Menüpunkt schaltet wieder ein |
@@ -271,9 +273,13 @@ Finger bis kurz nach dem Absetzen des Stifts ignoriert.
 * Samsung öffnet beim Drücken der S-Pen-Taste im Schweben „Air Command“. Soll die Taste nur in Windows wirken,
   schaltest du das unter *Einstellungen → Erweiterte Funktionen → S Pen → Air Command* ab.
 
-**Webcam:** Mit *Selfie-Kamera des Tablets als Webcam* erscheint in Windows 11 die Kamera „USBCD Tablet Webcam“.
-Du wählst sie in der jeweiligen App selbst aus (Teams, Discord, Zoom, Browser, Windows-Kamera-App) – USBCD macht sie
-nie zur Standardkamera und benutzt ausschließlich die Frontkamera, nie die Rückkamera.
+**Webcam:** Mit *Kamera des Tablets als Webcam* erscheint in Windows 11 die Kamera „USBCD Tablet Webcam“. Du
+wählst sie in der jeweiligen App selbst aus (Teams, Discord, Zoom, Browser, Windows-Kamera-App) – USBCD macht sie nie
+zur Standardkamera.
+* Welche Kamera: die Frontkamera, außer du wählst unter *Kamera für die Webcam* eine andere (erscheint nur, wenn das
+  Tablet mehr als eine hat). USBCD merkt sich die Wahl je Tablet. Infrarot-, Tiefen- und Schwarzweiß-Kameras stehen
+  nicht in der Liste. Viele Geräte bieten Apps nur eine Rückkamera an, auch wenn sie mehrere Objektive haben.
+* Auch die Webcam selbst bleibt eingestellt: einmal einschalten, dann ist sie bei jedem Anstecken wieder da.
 * Die Kamera des Tablets läuft nur, während eine App die Webcam wirklich benutzt (Android zeigt dann den grünen
   Kamera-Punkt). Sonst ist sie aus.
 * Beim ersten Einschalten fragt das Tablet einmal „Kamerazugriff erlauben?“.
@@ -327,7 +333,8 @@ Wenn ja, erscheint eine Benachrichtigung mit **Jetzt aktualisieren**, **Was ist 
 | `pen_button` | `"right_click"` | Seitentaste des S Pen: `right_click` / `eraser` (auch im Menü) |
 | `show_stats` | `false` | Info-Anzeige auf dem Tablet (auch im Menü) |
 | `follow_pc_power` | `true` | Tablet-Display mit dem PC-Bildschirm aus/an (auch im Menü) |
-| `webcam` | `false` | Selfie-Kamera des Tablets als Webcam (auch im Menü) |
+| `webcam` | `false` | Kamera des Tablets als Webcam (auch im Menü) |
+| `webcam_camera` | – | je Tablet unter `[devices.…]`: Kamera für die Webcam (wird im Menü gewählt); Zeile löschen = Frontkamera |
 | `tablet_dnd` | `false` | „Nicht stören“ auf dem Tablet, solange es Monitor ist (auch im Menü) |
 | `tablet_volume_keys` | `true` | Lautstärketasten des Tablets regeln den Tablet-Lautsprecher (auch im Menü) |
 | `sparse_frames` | `true` | Bilder nur bei Änderungen senden – nur bei Tablets, deren Dekoder jedes Bild sofort ausgibt (prüft die App selbst); spart Grafikkarte, USB und Tablet-Akku |

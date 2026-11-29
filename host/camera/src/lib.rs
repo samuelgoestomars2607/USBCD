@@ -9,8 +9,8 @@
 //!   CLSID und holt die Bilder aus der Media-Foundation-Quelle unten.
 //!   Die Quelle verbindet sich nur, solange eine App die Kamera wirklich benutzt, mit
 //!   USBCD.exe (Named Pipe `\\.\pipe\USBCD-Kamera`) und bekommt dort fertige NV12-Bilder.
-//!   Verbindung steht ⇔ Kamera in Benutzung → erst dann schaltet USBCD die Selfie-Kamera
-//!   des Tablets ein.
+//!   Verbindung steht ⇔ Kamera in Benutzung → erst dann schaltet USBCD die Kamera des
+//!   Tablets ein.
 #![allow(non_snake_case)]
 #![cfg_attr(not(windows), allow(dead_code))]
 

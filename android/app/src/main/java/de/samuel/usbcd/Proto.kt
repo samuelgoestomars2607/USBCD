@@ -25,9 +25,9 @@ object Proto {
     const val T_PCM = 0x11
     /** PC → Tablet: Webcam-Steuerung (JSON) */
     const val T_CAM = 0x12
-    /** Tablet → PC: Zustand der Selfie-Kamera (JSON) */
+    /** Tablet → PC: Zustand der Webcam-Kamera (JSON) */
     const val T_CAM_STATE = 0x13
-    /** Tablet → PC: [Flags][H.264] der Selfie-Kamera */
+    /** Tablet → PC: [Flags][H.264] der Webcam-Kamera */
     const val T_CAM_DATA = 0x14
     /** Tablet → PC: Lautstärketaste [1 lauter, 2 leiser, 3 stumm] */
     const val T_VOLUME_KEY = 0x15
@@ -42,6 +42,8 @@ object Proto {
     const val STILL_RGBA_ZLIB = 1
     /** Tablet → PC: Selbsttest nach der Anmeldung (JSON, höchstens 8 KB, nur fürs Log am PC) */
     const val T_SELFTEST = 0x1A
+    /** Tablet → PC: Kameras, die als Webcam taugen (JSON, siehe CameraList) */
+    const val T_CAM_LIST = 0x1B
 
     const val VF_KEY = 1
     const val VF_CONFIG = 2

@@ -1,4 +1,4 @@
-//! Webcam: die Selfie-Kamera des Tablets als „USBCD Tablet Webcam“ in Windows 11.
+//! Webcam: eine Kamera des Tablets als „USBCD Tablet Webcam“ in Windows 11.
 //!
 //! - Schalter im Menü (Standard: aus). Eingeschaltet legt USBCD über usbcd_cam.dll eine
 //!   virtuelle Kamera an – nur für diesen Nutzer und nur solange USBCD läuft. Sie wird nie
@@ -8,7 +8,10 @@
 //!   um Bilder (H.264), dekodiert sie mit FFmpeg zu NV12 1280×720 und reicht sie weiter.
 //! - Ohne Bild (Tablet nicht verbunden, ausgeschaltet, Zugriff verweigert …) zeigt die
 //!   Kamera ein Hinweisbild statt Schwarz.
-//! - Nur die Frontkamera (Selfie) – die Rückkamera wird nie benutzt.
+//! - Standard ist die Frontkamera (Selfie). Eine andere Kamera des Tablets (Rückkamera,
+//!   andere Brennweite) nur, wenn sie im Menü „Kamera für die Webcam“ gewählt ist – das
+//!   wird je Gerät gemerkt. Die Liste kommt vom Tablet (T_CAM_LIST, CameraList.kt) und
+//!   enthält keine Infrarot-, Tiefen- oder Schwarzweiß-Kameras.
 #![cfg_attr(not(windows), allow(dead_code))]
 
 use crate::i18n::tr;
@@ -59,6 +62,19 @@ pub enum TabletCam {
     Error,
 }
 
+/// Eine Kamera des Tablets, die als Webcam taugt (für das Menü).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CamChoice {
+    /// ID wie Android sie meldet, z. B. "0"
+    pub id: String,
+    pub front: bool,
+    /// Brennweite aufs Kleinbild umgerechnet (26 mm ≈ Hauptkamera), falls bekannt
+    pub mm: Option<u32>,
+}
+
+/// Höchstens so viele Kameras im Menü
+pub const MAX_CAMERAS: usize = 16;
+
 struct St {
     /// Menüschalter
     enabled: bool,
@@ -67,6 +83,10 @@ struct St {
     /// eine App benutzt die Webcam gerade
     consumer: bool,
     tablet: TabletCam,
+    /// Kameras des verbundenen Tablets (leer = unbekannt, z. B. ältere App)
+    cameras: Vec<CamChoice>,
+    /// im Menü gewählte Kamera dieses Tablets (None = Frontkamera)
+    selected: Option<String>,
     latest: Option<(Arc<Vec<u8>>, Instant)>,
     seq: u64,
     decoder: Option<Decoder>,
@@ -89,6 +109,8 @@ fn shared() -> &'static Shared {
             created: false,
             consumer: false,
             tablet: TabletCam::Disconnected,
+            cameras: Vec::new(),
+            selected: None,
             latest: None,
             seq: 0,
             decoder: None,
@@ -152,10 +174,18 @@ static RETRY: AtomicBool = AtomicBool::new(false);
 
 /// Steuernachricht für das Tablet (wird gesendet, wenn sie sich ändert).
 pub fn control_json() -> String {
-    let (enabled, on) = with(|s| (s.enabled && s.created, s.enabled && s.created && s.consumer));
+    let (enabled, on, camera) = with(|s| {
+        (
+            s.enabled && s.created,
+            s.enabled && s.created && s.consumer,
+            s.selected.clone().unwrap_or_default(),
+        )
+    });
     serde_json::json!({
         "enabled": enabled,
         "on": on,
+        // leer = Frontkamera; ältere Apps kennen das Feld nicht und nehmen immer die Frontkamera
+        "camera": camera,
         "width": WIDTH,
         "height": HEIGHT,
         "fps": FPS,
@@ -172,6 +202,8 @@ fn request_key() {
 pub fn session_started() {
     with(|s| {
         s.tablet = TabletCam::Starting;
+        s.cameras.clear();
+        s.selected = None;
         s.decoder = None;
         s.latest = None;
     });
@@ -181,10 +213,161 @@ pub fn session_started() {
 pub fn session_ended() {
     with(|s| {
         s.tablet = TabletCam::Disconnected;
+        s.cameras.clear();
+        s.selected = None;
         s.decoder = None;
         s.latest = None;
         s.codec_config.clear();
     });
+}
+
+/// T_CAM_LIST vom Tablet: {"cameras": [{"id": "1", "facing": "front", "mm": 24}, …]}
+pub fn parse_cameras(payload: &[u8]) -> Option<Vec<CamChoice>> {
+    let v: serde_json::Value = serde_json::from_slice(payload).ok()?;
+    let list = v.get("cameras")?.as_array()?;
+    let mut out = Vec::new();
+    for c in list.iter().take(MAX_CAMERAS) {
+        let Some(id) = c.get("id").and_then(serde_json::Value::as_str) else {
+            continue;
+        };
+        if id.is_empty()
+            || id.len() > 16
+            || !id
+                .chars()
+                .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-' | '.'))
+            || out.iter().any(|o: &CamChoice| o.id == id)
+        {
+            continue;
+        }
+        let front = match c.get("facing").and_then(serde_json::Value::as_str) {
+            Some("front") => true,
+            Some("back") => false,
+            _ => continue,
+        };
+        let mm = c
+            .get("mm")
+            .and_then(serde_json::Value::as_u64)
+            .filter(|m| (5..=400).contains(m))
+            .map(|m| m as u32);
+        out.push(CamChoice {
+            id: id.to_string(),
+            front,
+            mm,
+        });
+    }
+    Some(out)
+}
+
+/// Die Kamera, die das Tablet öffnet: die gewählte, sonst die (erste) Frontkamera –
+/// genau wie CameraList.pick in der App.
+pub fn effective<'a>(cams: &'a [CamChoice], selected: Option<&str>) -> Option<&'a CamChoice> {
+    cams.iter()
+        .find(|c| Some(c.id.as_str()) == selected)
+        .or_else(|| cams.iter().find(|c| c.front))
+}
+
+/// Menütexte zu den Kameras, in derselben Reihenfolge.
+pub fn labels(cams: &[CamChoice]) -> Vec<String> {
+    let mut out: Vec<String> = cams
+        .iter()
+        .map(|c| {
+            let base = if c.front {
+                tr("Frontkamera (Selfie)", "Front camera (selfie)")
+            } else {
+                tr("Rückkamera", "Rear camera")
+            };
+            // nur eine Kamera auf dieser Seite: keine Brennweite nötig
+            if cams.iter().filter(|o| o.front == c.front).count() < 2 {
+                return base.to_string();
+            }
+            match c.mm {
+                Some(mm) if mm <= 18 => {
+                    format!("{base} – {} ({mm} mm)", tr("Ultraweitwinkel", "ultra-wide"))
+                }
+                Some(mm) if mm >= 45 => format!("{base} – {} ({mm} mm)", tr("Tele", "telephoto")),
+                Some(mm) => format!("{base} ({mm} mm)"),
+                None => base.to_string(),
+            }
+        })
+        .collect();
+    // gleiche Texte durchnummerieren
+    let plain = out.clone();
+    for (i, text) in plain.iter().enumerate() {
+        let same: Vec<usize> = plain
+            .iter()
+            .enumerate()
+            .filter(|(_, o)| *o == text)
+            .map(|(j, _)| j)
+            .collect();
+        if same.len() > 1 {
+            let n = same.iter().position(|&j| j == i).unwrap_or(0) + 1;
+            out[i] = format!("{text} {n}");
+        }
+    }
+    out
+}
+
+pub fn on_tablet_cameras(payload: &[u8]) {
+    let Some(cams) = parse_cameras(payload) else {
+        crate::log!("Webcam: Kameraliste vom Tablet unlesbar – ignoriert");
+        return;
+    };
+    let selected = crate::session::active_serial().and_then(|serial| {
+        crate::config::current()
+            .devices
+            .get(&serial)
+            .and_then(|d| d.webcam_camera.clone())
+    });
+    let text: Vec<String> = cams
+        .iter()
+        .map(|c| {
+            format!(
+                "{} {}{}",
+                c.id,
+                if c.front { "vorn" } else { "hinten" },
+                c.mm.map(|m| format!(" {m} mm")).unwrap_or_default()
+            )
+        })
+        .collect();
+    let chosen = effective(&cams, selected.as_deref()).map(|c| c.id.clone());
+    crate::log!(
+        "Webcam: Kameras am Tablet: {} – für die Webcam: {}",
+        if text.is_empty() {
+            "keine".to_string()
+        } else {
+            text.join(", ")
+        },
+        chosen.as_deref().unwrap_or("keine")
+    );
+    with(|s| {
+        s.cameras = cams;
+        s.selected = selected;
+    });
+}
+
+/// Kameras des verbundenen Tablets und die, die gerade gilt (für das Menü).
+pub fn cameras() -> (Vec<CamChoice>, Option<String>) {
+    with(|s| {
+        let cur = effective(&s.cameras, s.selected.as_deref()).map(|c| c.id.clone());
+        (s.cameras.clone(), cur)
+    })
+}
+
+/// Im Menü gewählt: für dieses Tablet merken und sofort umschalten.
+pub fn choose(id: &str) {
+    let Some(serial) = crate::session::active_serial() else {
+        return;
+    };
+    if !with(|s| s.cameras.iter().any(|c| c.id == id)) {
+        return;
+    }
+    crate::config::update(|c| {
+        if let Some(d) = c.devices.get_mut(&serial) {
+            d.webcam_camera = Some(id.to_string());
+        }
+    });
+    with(|s| s.selected = Some(id.to_string()));
+    crate::log!("Webcam: Kamera {id} gewählt");
 }
 
 /// T_CAM_STATE vom Tablet: {"state": "on"|"off"|"asking"|"denied"|"none"|"error", …}
@@ -254,7 +437,7 @@ pub fn on_tablet_data(payload: &[u8]) {
     let Some((&flags, data)) = payload.split_first() else {
         return;
     };
-    // ein Bild der Selfie-Kamera (720p) ist weit kleiner – Übergroßes verwerfen
+    // ein Bild der Tablet-Kamera (720p) ist weit kleiner – Übergroßes verwerfen
     if data.len() > 1 << 20 {
         return;
     }
@@ -561,8 +744,8 @@ fn manager() {
                                 ),
                                 camera_name(),
                                 tr(
-                                    "Die Selfie-Kamera des Tablets läuft nur, während eine App sie benutzt.",
-                                    "The tablet's selfie camera only runs while an app uses it."
+                                    "Die Kamera des Tablets läuft nur, während eine App sie benutzt.",
+                                    "The tablet camera only runs while an app uses it."
                                 )
                             ),
                             Duration::ZERO,
@@ -627,7 +810,7 @@ fn current_frame(s: &mut St) -> Arc<Vec<u8>> {
             return f.clone();
         }
     }
-    let (status, detail) = placeholder_text(&s.tablet);
+    let (status, detail) = placeholder_text(&s.tablet, !s.cameras.is_empty());
     let key = format!("{status}\n{detail}");
     if let Some((k, f)) = &s.placeholder {
         if *k == key {
@@ -640,7 +823,8 @@ fn current_frame(s: &mut St) -> Arc<Vec<u8>> {
 }
 
 /// (Statuszeile, Hinweis darunter) – wie der Wartebildschirm auf dem Tablet.
-fn placeholder_text(t: &TabletCam) -> (&'static str, &'static str) {
+/// `other_cameras`: das Tablet hat Kameras, die man im Menü wählen kann.
+fn placeholder_text(t: &TabletCam, other_cameras: bool) -> (&'static str, &'static str) {
     if crate::state::paused() {
         return (
             tr("Tablet ausgeschaltet", "Tablet switched off"),
@@ -676,6 +860,16 @@ fn placeholder_text(t: &TabletCam) -> (&'static str, &'static str) {
             tr(
                 "Tablet: Einstellungen › Apps › USBCD › Berechtigungen › Kamera",
                 "Tablet: Settings › Apps › USBCD › Permissions › Camera",
+            ),
+        ),
+        TabletCam::NoFrontCamera if other_cameras => (
+            tr(
+                "Dieses Tablet hat keine Frontkamera",
+                "This tablet has no front camera",
+            ),
+            tr(
+                "Andere Kamera wählen: USBCD-Menü › Kamera für die Webcam",
+                "Pick another camera: USBCD menu › Camera for the webcam",
             ),
         ),
         TabletCam::NoFrontCamera => (
@@ -1099,6 +1293,78 @@ mod tests {
         assert!(filter(270).starts_with("transpose=cclock,"));
         let a = decoder_args(0);
         assert_eq!(a.last().map(String::as_str), Some("pipe:1"));
+    }
+
+    fn cam(id: &str, front: bool, mm: Option<u32>) -> CamChoice {
+        CamChoice {
+            id: id.into(),
+            front,
+            mm,
+        }
+    }
+
+    #[test]
+    fn camera_list() {
+        let j = br#"{"cameras":[{"id":"1","facing":"front","mm":24},{"id":"0","facing":"back","mm":26},
+            {"id":"2","facing":"back"},{"id":"0","facing":"back"},{"id":"x y","facing":"back"},
+            {"id":"3","facing":"external"},{"id":"4","facing":"back","mm":9999},{"facing":"back"}]}"#;
+        let cams = parse_cameras(j).unwrap();
+        assert_eq!(
+            cams,
+            vec![
+                cam("1", true, Some(24)),
+                cam("0", false, Some(26)),
+                cam("2", false, None),
+                cam("4", false, None),
+            ]
+        );
+        assert!(parse_cameras(b"kein json").is_none());
+        assert_eq!(parse_cameras(br#"{"cameras":[]}"#), Some(vec![]));
+    }
+
+    #[test]
+    fn camera_choice() {
+        let cams = vec![cam("1", true, Some(24)), cam("0", false, Some(26))];
+        assert_eq!(
+            effective(&cams, Some("0")).map(|c| c.id.as_str()),
+            Some("0")
+        );
+        assert_eq!(effective(&cams, None).map(|c| c.id.as_str()), Some("1"));
+        // gewählte Kamera fehlt (z. B. anderes Tablet): Frontkamera
+        assert_eq!(
+            effective(&cams, Some("9")).map(|c| c.id.as_str()),
+            Some("1")
+        );
+        // ohne Frontkamera nie ungefragt eine andere
+        assert!(effective(&cams[1..], None).is_none());
+    }
+
+    #[test]
+    fn camera_labels() {
+        // Sprache hängt am Windows des Testrechners – daher über tr() vergleichen
+        let front = tr("Frontkamera (Selfie)", "Front camera (selfie)");
+        let rear = tr("Rückkamera", "Rear camera");
+        let one = labels(&[cam("1", true, Some(24)), cam("0", false, Some(26))]);
+        assert_eq!(one, [front, rear]);
+        let many = labels(&[
+            cam("1", true, Some(24)),
+            cam("2", false, Some(13)),
+            cam("0", false, Some(26)),
+            cam("3", false, Some(70)),
+            cam("4", false, None),
+            cam("5", false, None),
+        ]);
+        assert_eq!(
+            many,
+            [
+                front.to_string(),
+                format!("{rear} – {} (13 mm)", tr("Ultraweitwinkel", "ultra-wide")),
+                format!("{rear} (26 mm)"),
+                format!("{rear} – {} (70 mm)", tr("Tele", "telephoto")),
+                format!("{rear} 1"),
+                format!("{rear} 2"),
+            ]
+        );
     }
 
     #[test]

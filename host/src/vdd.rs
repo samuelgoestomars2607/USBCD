@@ -171,7 +171,7 @@ pub fn ensure_settings(
     let mut edid_changed = false;
     if let Some(s) = size {
         let pref = if light { light_mode(w, h, hz) } else { (w, h) };
-        let bytes = crate::edid::build(w, h, hz, s, pref);
+        let bytes = crate::edid::build(w, h, s, pref);
         if std::fs::read(edid_path).ok().as_deref() != Some(&bytes[..]) {
             std::fs::write(edid_path, bytes)
                 .with_context(|| format!("{EDID_PATH} nicht beschreibbar"))?;

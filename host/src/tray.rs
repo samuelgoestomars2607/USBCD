@@ -213,6 +213,7 @@ const ID_STILLS: usize = 24;
 const ID_PEN_BASE: usize = 60; // 60..=62 → weich/linear/hart
 const PEN_CURVES: [PenPressure; 3] = [PenPressure::Soft, PenPressure::Linear, PenPressure::Hard];
 const ID_PENBTN_BASE: usize = 64; // 64..=65 → Rechtsklick/Radierer
+const ID_CAM_BASE: usize = 70; // 70..=85 → Kameras für die Webcam (höchstens MAX_CAMERAS)
 const PEN_BUTTONS: [ButtonMode; 2] = [ButtonMode::RightClick, ButtonMode::Eraser];
 const ID_B_BASE: usize = 30; // 30..=33 → 100/75/50/25 %
 const BRIGHTNESS: [u32; 4] = [100, 75, 50, 25];
@@ -232,6 +233,9 @@ const SUPPORT_URL: &str = "https://buymeacoffee.com/unusual_paper97";
 const ID_DEV_BASE: usize = 100; // 100.. → Geräte im Untermenü
 const ID_DEV_NONE: usize = 99;
 const COPYDATA_URI: usize = 0x5553_4244; // "USBD"
+
+/// Kamera-IDs, wie sie im zuletzt geöffneten Menü standen
+static MENU_CAMERAS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
 /// Geräte, wie sie im zuletzt geöffneten Menü standen: (Seriennummer, Name, neuer Wert)
 static MENU_DEVICES: std::sync::Mutex<Vec<(String, String, bool)>> =
@@ -367,6 +371,31 @@ unsafe fn pen_button_menu(cfg: &crate::config::Config) -> HMENU {
         );
     }
     pen_btn
+}
+
+/// Untermenü „Kamera für die Webcam“: die Kameras des verbundenen Tablets.
+unsafe fn camera_menu(cams: &[crate::camera::CamChoice], current: Option<&str>) -> HMENU {
+    let menu = CreatePopupMenu();
+    let labels = crate::camera::labels(cams);
+    let mut ids = Vec::new();
+    for (i, (c, label)) in cams
+        .iter()
+        .zip(labels.iter())
+        .take(crate::camera::MAX_CAMERAS)
+        .enumerate()
+    {
+        append(
+            menu,
+            check(current == Some(c.id.as_str())),
+            ID_CAM_BASE + i,
+            label,
+        );
+        ids.push(c.id.clone());
+    }
+    if let Ok(mut g) = MENU_CAMERAS.lock() {
+        *g = ids;
+    }
+    menu
 }
 
 /// Untermenü „Tablet-Helligkeit“.
@@ -523,11 +552,19 @@ unsafe fn show_menu(hwnd: HWND) {
         m,
         check(cfg.webcam),
         ID_WEBCAM,
-        tr(
-            "Selfie-Kamera des Tablets als Webcam",
-            "Tablet selfie camera as webcam",
-        ),
+        tr("Kamera des Tablets als Webcam", "Tablet camera as webcam"),
     );
+    // Auswahl nur, wenn das verbundene Tablet mehr als eine passende Kamera hat
+    let (cams, current_cam) = crate::camera::cameras();
+    if cams.len() > 1 {
+        let sub = camera_menu(&cams, current_cam.as_deref());
+        append(
+            m,
+            MF_STRING | MF_POPUP,
+            sub as usize,
+            tr("Kamera für die Webcam", "Camera for the webcam"),
+        );
+    }
     append(
         m,
         check(cfg.tablet_dnd),
@@ -814,6 +851,15 @@ fn handle_setting(id: usize) -> bool {
         }
         ID_UPDCHECK => toggle_update_check(),
         ID_WEBCAM => toggle_webcam(),
+        i if (ID_CAM_BASE..ID_CAM_BASE + crate::camera::MAX_CAMERAS).contains(&i) => {
+            let id = MENU_CAMERAS
+                .lock()
+                .ok()
+                .and_then(|g| g.get(i - ID_CAM_BASE).cloned());
+            if let Some(id) = id {
+                crate::camera::choose(&id);
+            }
+        }
         ID_PAUSE => crate::state::set_paused(!crate::state::paused()),
         i if i >= ID_DEV_BASE => {
             let entry = MENU_DEVICES
@@ -1082,6 +1128,7 @@ fn set_device(serial: &str, name: &str, use_it: bool) {
             .devices
             .get(serial)
             .and_then(|d| d.stream_fallback.clone());
+        let webcam_camera = c.devices.get(serial).and_then(|d| d.webcam_camera.clone());
         c.devices.insert(
             serial.to_string(),
             crate::config::KnownDevice {
@@ -1089,6 +1136,7 @@ fn set_device(serial: &str, name: &str, use_it: bool) {
                 use_as_display: use_it,
                 decoder_prompt,
                 stream_fallback,
+                webcam_camera,
             },
         );
     });

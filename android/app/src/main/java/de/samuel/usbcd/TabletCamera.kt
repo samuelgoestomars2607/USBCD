@@ -25,9 +25,10 @@ import org.json.JSONObject
 import kotlin.math.abs
 
 /**
- * Webcam für den PC: nimmt NUR die Frontkamera (Selfie) auf und schickt sie als H.264
- * zum PC (host/src/camera.rs). Läuft nur, solange der PC das verlangt – also während
- * eine App am PC die Webcam benutzt. Die Rückkamera wird nie geöffnet.
+ * Webcam für den PC: nimmt eine Kamera auf und schickt sie als H.264 zum PC
+ * (host/src/camera.rs). Läuft nur, solange der PC das verlangt – also während eine App am
+ * PC die Webcam benutzt. Standard ist die Frontkamera (Selfie); eine andere öffnet die App
+ * nur, wenn sie im USBCD-Menü am PC ausgewählt ist (Liste: CameraList).
  *
  * Alles läuft im eigenen Thread „camera“.
  */
@@ -50,6 +51,10 @@ class TabletCamera(
     private var reqFps = 30
     private var keyCounter = -1L
     private var asked = false
+    /** im Menü am PC gewählte Kamera (null = Frontkamera) */
+    private var wantedId: String? = null
+    /** Kameraliste schon an den PC geschickt (einmal je Verbindung) */
+    private var listSent = false
     private var waitingForAnswer = false
     /** Activity im Vordergrund (sonst sperrt Android die Kamera ohnehin) */
     private var foreground = true
@@ -63,6 +68,8 @@ class TabletCamera(
     @Volatile private var running = false
     private var opening = false
     private var sensorOrientation = 0
+    private var openId: String? = null
+    private var openFront = true
     private var size = Size(1280, 720)
     private var lastRotation = -1
 
@@ -73,8 +80,19 @@ class TabletCamera(
     fun control(j: JSONObject?) = h.post {
         if (j == null) {
             enabled = false; wantOn = false; asked = false; keyCounter = -1
+            wantedId = null; listSent = false
             stopCapture()
             return@post
+        }
+        if (!listSent) {
+            listSent = true
+            sendList()
+        }
+        val wanted = j.optString("camera", "").takeIf { it.isNotEmpty() && it.length <= 32 }
+        if (wanted != wantedId) {
+            wantedId = wanted
+            // andere Kamera gewählt, während eine läuft: neu starten (apply() unten)
+            if ((running || opening) && pick()?.id != openId) stopCapture()
         }
         enabled = j.optBoolean("enabled", false)
         wantOn = enabled && j.optBoolean("on", false)
@@ -135,7 +153,17 @@ class TabletCamera(
         if (wantOn && foreground) startCapture() else stopCapture()
     }
 
-    private fun rotation() = (sensorOrientation + displayRotation()) % 360
+    private fun rotation() = CameraList.rotation(sensorOrientation, displayRotation(), openFront)
+
+    private fun pick(): CameraList.Cam? =
+        CameraList.pick(CameraList.scan(ctx.getSystemService(CameraManager::class.java)).cams, wantedId)
+
+    /** Kameras, die als Webcam taugen, an den PC (für das Menü dort). */
+    private fun sendList() {
+        val scan = CameraList.scan(ctx.getSystemService(CameraManager::class.java))
+        Log.i(TAG, "Kameras: ${scan.cams}, ausgeblendet: ${scan.hidden}")
+        send(Proto.T_CAM_LIST, CameraList.json(scan.cams).toByteArray())
+    }
 
     private fun report(state: String, extra: JSONObject.() -> Unit = {}) {
         val j = JSONObject().put("state", state).apply(extra)
@@ -166,15 +194,11 @@ class TabletCamera(
     private fun startCapture() {
         if (running || opening) return
         val mgr = ctx.getSystemService(CameraManager::class.java) ?: return report("error")
-        // nur die Frontkamera – nie die Rückkamera
-        val id = try {
-            mgr.cameraIdList.firstOrNull {
-                mgr.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) ==
-                    CameraCharacteristics.LENS_FACING_FRONT
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "Kameraliste", e); null
-        } ?: return report("none")
+        // die im Menü gewählte Kamera, sonst die Frontkamera – nie ungefragt eine andere
+        val chosen = CameraList.pick(CameraList.scan(mgr).cams, wantedId) ?: return report("none")
+        val id = chosen.id
+        openId = id
+        openFront = chosen.facing == CameraList.FRONT
         try {
             val ch = mgr.getCameraCharacteristics(id)
             sensorOrientation = ch.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
@@ -197,7 +221,8 @@ class TabletCamera(
             mgr.openCamera(id, object : CameraDevice.StateCallback() {
                 override fun onOpened(cam: CameraDevice) {
                     opening = false
-                    if (!running) { cam.close(); return }
+                    // inzwischen gestoppt (z. B. andere Kamera gewählt): ggf. neu starten
+                    if (!running) { cam.close(); apply(); return }
                     device = cam
                     @Suppress("DEPRECATION")
                     cam.createCaptureSession(listOf(surface), object : CameraCaptureSession.StateCallback() {
@@ -214,7 +239,7 @@ class TabletCamera(
                                     }
                                 }
                                 s.setRepeatingRequest(req.build(), null, h)
-                                Log.i(TAG, "Selfie-Kamera an: ${size.width}x${size.height}, $range, Sensor $sensorOrientation°")
+                                Log.i(TAG, "Kamera $id (${chosen.facing}) an: ${size.width}x${size.height}, $range, Sensor $sensorOrientation°")
                                 reportOn()
                             } catch (e: Exception) {
                                 Log.w(TAG, "Aufnahme starten", e)
@@ -319,8 +344,9 @@ class TabletCamera(
         inputSurface?.release()
         inputSurface = null
         lastRotation = -1
+        openId = null
         if (wasRunning) {
-            Log.i(TAG, "Selfie-Kamera aus")
+            Log.i(TAG, "Kamera aus")
             report("off")
         }
     }
