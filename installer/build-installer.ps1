@@ -184,6 +184,10 @@ Push-Location (Join-Path $repo 'host')
 # CARGO_ENCODED_RUSTFLAGS (Trennzeichen 0x1F) verträgt auch Benutzerordner mit Leerzeichen.
 $flags = @()
 if ($env:RUSTFLAGS) { $flags += $env:RUSTFLAGS -split '\s+' | Where-Object { $_ } }
+# Laufzeitbibliothek fest einbauen: Ohne das braucht USBCD.exe die VCRUNTIME140.dll aus dem
+# „Visual C++ Redistributable“. Auf frischen Windows-Rechnern (z. B. der winget-Prüfung) fehlt
+# sie – dann bleibt das Setup an der Windows-Fehlermeldung „VCRUNTIME140.dll nicht gefunden“ hängen.
+$flags += '-Ctarget-feature=+crt-static'
 $flags += "--remap-path-prefix=$env:USERPROFILE=~"
 if ($env:CARGO_HOME) { $flags += "--remap-path-prefix=$env:CARGO_HOME=~\.cargo" }
 $env:CARGO_ENCODED_RUSTFLAGS = $flags -join [char]0x1F
