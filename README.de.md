@@ -415,6 +415,16 @@ Akku- oder Netzbetrieb. Startmenü → **USBCD – Diagnose** sammelt alle wicht
   (Einstellungen > Sicherheit und Datenschutz > Auto Blocker). Er blockiert Befehle über USB, also ausschalten.
   Geht es nach etwa 30 Minuten plötzlich nicht mehr: Ab One UI 8.5 schaltet er sich von selbst wieder ein, wenn das
   automatische Wiedereinschalten auf derselben Seite an ist.
+* **Signal (oder eine andere App) bleibt auf dem Tablet schwarz oder leer:** Signal Desktop schaltet unter Windows 11
+  von sich aus die *Bildschirmsicherheit* ein. Signal markiert sein Fenster dabei mit einer Windows-Funktion
+  (`SetWindowDisplayAffinity`, dieselbe Art Schutz, mit der Streaming-Apps Screenshots verhindern), und Windows lässt
+  das Fenster dann bei jeder Bildschirmaufnahme weg – bei Screenshots, Bildschirmaufzeichnungen und Microsoft Recall.
+  Ein echter Monitor bekommt sein Bild direkt von der Grafikkarte, dort erscheint Signal ganz normal. Beim Tablet ist
+  das anders: USBCD muss das Bild des virtuellen Monitors aufnehmen (Windows Graphics Capture), kodieren und übers
+  Kabel schicken – und auch bei dieser Aufnahme blendet Windows geschützte Fenster aus. USBCD versucht nicht, das zu
+  umgehen. Entweder Signal auf dem PC-Bildschirm lassen oder den Schutz in Signal unter *Einstellungen → Datenschutz
+  → Bildschirmsicherheit* ausschalten (Signal warnt vorher; danach können Screenshot-Programme und Recall Signal wieder
+  aufnehmen). Andere Apps, die Screenshots sperren, verhalten sich genauso.
 
 **Deinstallieren:** *Einstellungen → Apps → USBCD*. Entfernt Programm, Hilfsdienst, Monitor-Gerät samt
 Treiberpaket, Autostart, Startmenü-Einträge, Einstellungen, Logs (`%LOCALAPPDATA%\USBCD`, `C:\ProgramData\USBCD`)
@@ -430,6 +440,8 @@ Studio) und der Quellcode-Ordner samt `installer\keys\`.
   mit SIM-Karte) einschalten. USBCD unterstützt diese Geräte deshalb nicht.
 * Latenz typisch 1–3 Bilder – gut für Büro, Video und die meisten Spiele.
 * Ein Tablet gleichzeitig; Druckstufen nur in Programmen mit Windows-Stifteingabe (nicht WinTab).
+* Apps, die Bildschirmaufnahmen sperren (z. B. Signal mit *Bildschirmsicherheit*), bleiben auf dem Tablet schwarz oder
+  leer – siehe [Fehlersuche](#fehlersuche).
 * Windows-Menüs und -Benachrichtigungen verwenden die Systemschrift (Space Grotesk nur in der Tablet-App).
 
 ## Selbst bauen

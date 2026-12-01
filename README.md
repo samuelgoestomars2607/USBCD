@@ -405,6 +405,16 @@ encoder and battery or mains power. Start menu → **USBCD – Diagnosis** colle
   (Settings > Security and privacy > Auto Blocker). It blocks USB commands, so turn it off.
   If it stops working after about 30 minutes: from One UI 8.5 on, Auto Blocker turns itself back on when
   *Turn on automatically* is enabled on the same page.
+* **Signal (or another app) stays black or empty on the tablet:** Signal Desktop turns on *Screen security* by
+  default on Windows 11. It marks its window with a Windows function (`SetWindowDisplayAffinity`, the same kind of
+  protection streaming apps use against screenshots), and Windows then leaves that window out of every screen
+  capture – screenshots, screen recordings, Microsoft Recall. A real monitor gets its picture straight from the
+  graphics card, so Signal shows up there as usual. The tablet works differently: USBCD has to capture the picture
+  of the virtual monitor (Windows Graphics Capture), encode it and send it over the cable – and Windows hides
+  protected windows from that capture too. USBCD does not try to get around this. Either keep Signal on the PC
+  screen, or turn the protection off in Signal under *Settings → Privacy → Screen security* (Signal warns you
+  first; afterwards screenshot tools and Recall can capture Signal again). Other apps that block screenshots
+  behave the same way.
 
 **Uninstall:** *Settings → Apps → USBCD*. Removes program, helper service, monitor device and its driver package,
 autostart, Start menu entries, settings, logs (`%LOCALAPPDATA%\USBCD`, `C:\ProgramData\USBCD`) and
@@ -420,6 +430,8 @@ key `%USERPROFILE%\.android` (shared with Android Studio) and the source folder 
 * Latency typically 1–3 frames – fine for office work, video and most games.
 * One tablet at a time; pressure only in programs with Windows pen input (not WinTab).
 * Windows menus and notifications use the system font (Space Grotesk only in the tablet app).
+* Apps that block screen capture (e.g. Signal with *Screen security*) stay black or empty on the tablet – see
+  [Troubleshooting](#troubleshooting).
 
 ## Building from source
 
