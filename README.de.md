@@ -218,7 +218,7 @@ USBCD läuft als **Symbol im Infobereich der Taskleiste** (ggf. unter ^). Klick 
 | Lautstärketasten des Tablets regeln den Tablet-Lautsprecher | die Tasten am Tablet stellen „USBCD Tablet Lautsprecher“ in Windows lauter/leiser, mit Anzeige auf dem Tablet (Standard: an) |
 | Tablet ausschalten (Bild und Ton) | Tablet-Monitor weg, Tablet-Display aus, ohne das Kabel zu ziehen; derselbe Menüpunkt schaltet wieder ein |
 | Bildqualität | Sparsam (10 Mbit/s) · Standard (automatisch) · Hoch (40 Mbit/s) · Maximal (gleichbleibende Qualität) – dazu *Standbilder verlustfrei*, siehe [Farbtreue](#farbtreue) |
-| Tablet-Helligkeit | 100 % · 75 % · 50 % · 25 % – wirkt sofort |
+| Tablet-Helligkeit | Gerätehelligkeit verwenden · 100 % · 75 % · 50 % · 25 % · 10 % · Benutzerdefinierter Regler (5 bis 100 %) |
 | Soundeinstellungen / Anzeigeeinstellungen | öffnet die Windows-Einstellungen |
 | Einstellungen und Log öffnen | Ordner mit `usbcd.toml` und `usbcd.log` |
 | Beim Anmelden automatisch starten | Autostart ein/aus |
@@ -227,6 +227,13 @@ USBCD läuft als **Symbol im Infobereich der Taskleiste** (ggf. unter ^). Klick 
 | USBCD unterstützen | öffnet meine Buy-Me-a-Coffee-Seite im Browser – ganz freiwillig |
 | Über USBCD … | Version, Lizenz und Gewährleistungsausschluss; öffnet auf Wunsch die Lizenztexte |
 | USBCD beenden | |
+
+Helligkeit: Neue Installationen folgen der Gerätehelligkeit, auch der adaptiven Helligkeit, wenn sie unter Android
+eingeschaltet ist. USBCD ändert diese Einstellung nicht. Bereits gespeicherte Prozentwerte bleiben erhalten.
+Die Vorgaben wirken sofort. Der benutzerdefinierte Regler bleibt im Untermenü und folgt dem Windows-Farbmodus.
+Ziehen ändert die Helligkeit, Loslassen speichert sie. Ein Klick auf den Prozentwert erlaubt die direkte Eingabe:
+Enter speichert, Escape verwirft die Eingabe. Für die Gerätehelligkeit müssen das Windows-Programm und die
+Tablet-App aktualisiert sein.
 
 **Verhalten:**
 * **Neues Gerät:** USBCD installiert oder startet nichts ungefragt. Es erscheint die Benachrichtigung „Neues Gerät
@@ -322,7 +329,7 @@ Wenn ja, erscheint eine Benachrichtigung mit **Jetzt aktualisieren**, **Was ist 
 | `codec` | `"auto"` | `hevc` / `avc` |
 | `bitrate_mbps` | `0` | 0 = automatisch (20–80 Mbit/s) |
 | `max_fps` | `0` | 0 = Tablet-Maximum |
-| `tablet_brightness` | `100` | Helligkeit des Tablets in % |
+| `tablet_brightness` | `0` | `0` = Gerätehelligkeit verwenden; `5` bis `100` = feste Helligkeit in % |
 | `audio_enabled` | `true` | Ton übertragen |
 | `audio_device_rename` | `"USBCD Tablet Lautsprecher"` | Name des Lautsprechers in Windows (englisches Windows: „USBCD Tablet Speakers“) |
 | `auto_switch_audio` | `false` | Tablet-Lautsprecher beim Anstecken automatisch zum Standard machen |

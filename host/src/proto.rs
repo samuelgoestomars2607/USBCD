@@ -9,7 +9,7 @@
 //!   Tablet → PC  HELLO   JSON mit Display- und Decoder-Infos
 //!   PC → Tablet  CONFIG  JSON {codec,width,height,fps}
 //!   PC → Tablet  VIDEO   [flags u8][pts µs u64][Annex-B-Daten]
-//!   PC → Tablet  SETTINGS JSON {brightness: 0.05–1.0}
+//!   PC → Tablet  SETTINGS JSON {brightness: -1 (Geräteeinstellung) oder 0.05..1.0}
 //!                        flags: 1 = Schlüsselbild, 2 = Codec-Konfiguration
 //!   PC → Tablet  CAM     JSON {enabled,on,width,height,fps,key,camera} – Webcam (camera.rs)
 //!   Tablet → PC  CAM_STATE JSON {state,rotation,width,height}

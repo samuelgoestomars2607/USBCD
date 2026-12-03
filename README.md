@@ -213,7 +213,7 @@ USBCD runs as an **icon in the notification area** (possibly under ^). Click it 
 | Tablet volume buttons control the tablet speakers | the tablet buttons turn “USBCD Tablet Speakers” in Windows up/down, shown on the tablet (default: on) |
 | Switch tablet off (picture and sound) | removes the tablet monitor and turns the tablet display off without unplugging; the same item switches it back on |
 | Picture quality | Data saver (10 Mbit/s) · Standard (automatic) · High (40 Mbit/s) · Maximum (constant quality) – plus *Lossless still images*, see [Colour accuracy](#colour-accuracy) |
-| Tablet brightness | 100 % · 75 % · 50 % · 25 % – applies immediately |
+| Tablet brightness | Use device brightness · 100 % · 75 % · 50 % · 25 % · 10 % · Custom brightness slider (5 to 100 %) |
 | Sound settings / Display settings | opens the Windows settings |
 | Open settings and log | folder with `usbcd.toml` and `usbcd.log` |
 | Start automatically at sign-in | autostart on/off |
@@ -222,6 +222,12 @@ USBCD runs as an **icon in the notification area** (possibly under ^). Click it 
 | Support USBCD | opens my Buy Me a Coffee page in the browser – completely optional |
 | About USBCD … | version, license and warranty disclaimer; opens the license texts if you like |
 | Quit USBCD | |
+
+Brightness: new installations follow the tablet's brightness setting, including adaptive brightness if you enabled
+it on Android. USBCD does not change that setting. Existing saved percentages stay as they are. Presets apply
+immediately. The custom slider stays inside the submenu and follows the Windows theme. Drag to adjust and release
+to save, or click the percentage to type a value. Enter saves typed values; Escape cancels the edit. Both the
+Windows program and tablet app must be updated to use device brightness.
 
 **Behaviour:**
 * **New device:** USBCD installs or starts nothing without asking. A "New device detected" notification offers
@@ -312,7 +318,7 @@ shows the changes of the installed version.
 | `codec` | `"auto"` | `hevc` / `avc` |
 | `bitrate_mbps` | `0` | 0 = automatic (20–80 Mbit/s) |
 | `max_fps` | `0` | 0 = tablet maximum |
-| `tablet_brightness` | `100` | tablet brightness in % |
+| `tablet_brightness` | `0` | `0` = use device brightness; `5` to `100` = fixed brightness in % |
 | `audio_enabled` | `true` | send sound |
 | `audio_device_rename` | `"USBCD Tablet Lautsprecher"` | name of the speaker in Windows (English Windows: "USBCD Tablet Speakers") |
 | `auto_switch_audio` | `false` | make the tablet speakers the default output when connecting |
