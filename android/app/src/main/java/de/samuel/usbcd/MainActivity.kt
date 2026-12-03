@@ -28,7 +28,7 @@ import android.widget.TextView
 /**
  * Vollbild-Anzeige für den PC-Bildschirm.
  * - wählt den höchsten Display-Modus (Auflösung, dann Bildrate)
- * - setzt die Helligkeit (Standard 100 %, vom PC aus änderbar)
+ * - folgt der Gerätehelligkeit oder setzt einen vom PC gewählten Fenster-Override
  * - meldet dem PC Auflösung, Bildrate und Decoder-Fähigkeiten
  */
 class MainActivity : Activity(), SurfaceHolder.Callback {
@@ -375,7 +375,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     /** Einstellungen vom PC (Taskleisten-Menü), z. B. Helligkeit. */
     private fun applySettings(s: org.json.JSONObject) {
         if (s.has("brightness")) {
-            val b = s.getDouble("brightness").toFloat().coerceIn(0.05f, 1f)
+            val b = Brightness.windowOverride(s.getDouble("brightness").toFloat())
             getSharedPreferences("usbcd", MODE_PRIVATE).edit().putFloat("brightness", b).apply()
             applyWindowSettings()
         }
@@ -401,8 +401,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val lp = window.attributes
         lp.preferredDisplayModeId = mode.modeId
         lp.preferredRefreshRate = mode.refreshRate
-        // Standard 100 %, über das USBCD-Menü am PC änderbar
-        lp.screenBrightness = getSharedPreferences("usbcd", MODE_PRIVATE).getFloat("brightness", 1f)
+        // -1 folgt Android (auch adaptiver Helligkeit), ohne Systemeinstellungen zu ändern.
+        lp.screenBrightness = Brightness.windowOverride(
+            getSharedPreferences("usbcd", MODE_PRIVATE).getFloat("brightness", -1f)
+        )
         if (Build.VERSION.SDK_INT >= 30) {
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         } else if (Build.VERSION.SDK_INT >= 28) {

@@ -216,7 +216,9 @@ const ID_PENBTN_BASE: usize = 64; // 64..=65 → Rechtsklick/Radierer
 const ID_CAM_BASE: usize = 70; // 70..=85 → Kameras für die Webcam (höchstens MAX_CAMERAS)
 const PEN_BUTTONS: [ButtonMode; 2] = [ButtonMode::RightClick, ButtonMode::Eraser];
 const ID_B_BASE: usize = 30; // 30..=33 → 100/75/50/25 %
-const BRIGHTNESS: [u32; 4] = [100, 75, 50, 25];
+pub(crate) const BRIGHTNESS: [u32; 5] = [100, 75, 50, 25, 10];
+const ID_B_DEVICE: usize = 36;
+const ID_B_CUSTOM: usize = 35;
 const ID_AUTOSTART: usize = 40;
 const ID_INPUT: usize = 50;
 const ID_STATS: usize = 51;
@@ -401,14 +403,15 @@ unsafe fn camera_menu(cams: &[crate::camera::CamChoice], current: Option<&str>) 
 /// Untermenü „Tablet-Helligkeit“.
 unsafe fn brightness_menu(cfg: &crate::config::Config) -> HMENU {
     let bright = CreatePopupMenu();
+    crate::brightness::append_row(bright, ID_B_DEVICE, cfg.tablet_brightness == 0,
+        tr("Gerätehelligkeit verwenden", "Use device brightness"));
+    crate::brightness::append_separator(bright, 37);
     for (i, b) in BRIGHTNESS.iter().enumerate() {
-        append(
-            bright,
-            check(cfg.tablet_brightness == *b),
-            ID_B_BASE + i,
-            &format!("{b} %"),
-        );
+        crate::brightness::append_row(bright, ID_B_BASE + i, cfg.tablet_brightness == *b,
+            &format!("{b} %"));
     }
+    crate::brightness::append_separator(bright, 38);
+    crate::brightness::append(bright, ID_B_CUSTOM as u32);
     bright
 }
 
@@ -469,6 +472,9 @@ unsafe fn devices_menu(cfg: &crate::config::Config) -> HMENU {
 }
 
 unsafe fn show_menu(hwnd: HWND) {
+    if crate::brightness::active() {
+        return;
+    }
     let mut pt: POINT = zeroed();
     GetCursorPos(&mut pt);
     let cfg = crate::config::current();
@@ -668,6 +674,7 @@ unsafe fn show_menu(hwnd: HWND) {
 
     apply_menu_theme(hwnd);
     SetForegroundWindow(hwnd);
+    let brightness_session = crate::brightness::begin(hwnd, bright, ID_B_CUSTOM as u32, ID_B_DEVICE as u32, ID_B_BASE as u32);
     TrackPopupMenu(
         m,
         TPM_RIGHTBUTTON | TPM_BOTTOMALIGN,
@@ -678,6 +685,7 @@ unsafe fn show_menu(hwnd: HWND) {
         null(),
     );
     PostMessageW(hwnd, WM_NULL, 0, 0);
+    drop(brightness_session);
     DestroyMenu(m); // zerstört auch die Untermenüs
 }
 
@@ -770,7 +778,7 @@ unsafe fn wstr_is(p: *const u16, s: &str) -> bool {
 }
 
 /// Nutzt die Taskleiste den dunklen Modus? (fehlt der Eintrag: hell)
-fn system_uses_dark() -> bool {
+pub(crate) fn system_uses_dark() -> bool {
     use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
     let key = wide(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
     let val = wide("SystemUsesLightTheme");
@@ -827,6 +835,11 @@ fn handle_setting(id: usize) -> bool {
             let mode = PEN_BUTTONS[i - ID_PENBTN_BASE];
             update(|c| c.pen_button = mode);
         }
+        ID_B_DEVICE => {
+            update(|c| c.tablet_brightness = 0);
+            crate::state::mark_settings_dirty();
+        }
+        ID_B_CUSTOM => {}
         i if (ID_B_BASE..ID_B_BASE + BRIGHTNESS.len()).contains(&i) => {
             let b = BRIGHTNESS[i - ID_B_BASE];
             update(|c| c.tablet_brightness = b);
@@ -946,6 +959,9 @@ fn toggle_autostart() {
 }
 
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    if let Some(result) = crate::brightness::handle_message(msg, lp) {
+        return result;
+    }
     if msg != 0 && msg == TASKBAR_CREATED.load(Ordering::Relaxed) {
         add_icon(hwnd); // Explorer wurde neu gestartet
         return 0;

@@ -341,7 +341,7 @@ pub fn check_ffmpeg(path: &str) -> Result<bool> {
 /// Tablet-Einstellungen (Helligkeit, Touch, Info-Anzeige, „Nicht stören“, Lautstärketasten) senden.
 pub fn send_settings(sock: &mut TcpStream) -> std::io::Result<()> {
     let c = crate::config::current();
-    let b = c.tablet_brightness.clamp(5, 100) as f32 / 100.0;
+    let b = crate::brightness::settings_override(&c);
     let j = serde_json::json!({
         "brightness": b,
         "input": c.tablet_input,

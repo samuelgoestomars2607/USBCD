@@ -76,7 +76,7 @@ pub struct Config {
     /// Standbilder verlustfrei: steht das Bild still, schickt USBCD ein pixelgenaues Bild
     /// hinterher (exakte Farben, scharfe farbige Schrift) – für starke PCs
     pub lossless_stills: bool,
-    /// Helligkeit des Tablets in Prozent (Menü „Tablet-Helligkeit“)
+    /// Helligkeit in Prozent; 0 folgt der Geräteeinstellung, sonst 5 bis 100.
     pub tablet_brightness: u32,
     /// 0 = keine Begrenzung (Tablet-Maximum)
     pub max_fps: u32,
@@ -184,7 +184,7 @@ impl Default for Config {
             quality_max: false,
             stream_priority: true,
             lossless_stills: false,
-            tablet_brightness: 100,
+            tablet_brightness: 0,
             max_fps: 0,
             capture_cursor: true,
             display_match: vec![
@@ -246,6 +246,15 @@ pub fn data_dir() -> PathBuf {
 }
 
 impl Config {
+    /// Android: -1 entfernt den Fenster-Override, ohne Systemeinstellungen zu ändern.
+    pub fn brightness_override(&self) -> f32 {
+        if self.tablet_brightness == 0 {
+            -1.0
+        } else {
+            self.tablet_brightness.clamp(5, 100) as f32 / 100.0
+        }
+    }
+
     /// Lädt `usbcd.toml` aus dem Datenordner; legt sie mit Standardwerten an, falls sie fehlt.
     pub fn load() -> Config {
         let path = data_dir().join("usbcd.toml");
@@ -382,6 +391,27 @@ pub fn valid_package(p: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn brightness_defaults_and_existing_choices() {
+        let new: super::Config = toml::from_str("").unwrap();
+        assert_eq!(new.brightness_override(), -1.0);
+        for (saved, expected) in [
+            (0, -1.0),
+            (1, 0.05),
+            (25, 0.25),
+            (37, 0.37),
+            (100, 1.0),
+            (200, 1.0),
+        ] {
+            let config: super::Config =
+                toml::from_str(&format!("tablet_brightness = {saved}")).unwrap();
+            assert_eq!(config.tablet_brightness, saved);
+            assert_eq!(config.brightness_override(), expected);
+            let back: super::Config = toml::from_str(&toml::to_string(&config).unwrap()).unwrap();
+            assert_eq!(back.tablet_brightness, saved);
+        }
+    }
+
     #[test]
     fn package_names() {
         assert!(super::valid_package("de.samuel.usbcd"));
