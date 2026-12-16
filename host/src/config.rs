@@ -70,6 +70,9 @@ pub struct Config {
     /// Bildqualität „Maximal“: gleichbleibende Qualität statt gleichbleibender Datenrate
     /// (NVIDIA), sonst die höchste Datenrate – für starke PCs; Vorrang vor bitrate_mbps
     pub quality_max: bool,
+    /// 100 = native, 80/64/50 = VDD presets, 0 = Windows
+    pub tablet_resolution: u8,
+    pub preserve_aspect: bool,
     /// Vorrang für die Bildübertragung: ffmpeg bekommt beim Grafikchip die Stufe „hoch“ und
     /// bei der CPU „höher als normal“ (wie bei Game-Streaming-Servern)
     pub stream_priority: bool,
@@ -182,6 +185,8 @@ impl Default for Config {
             codec: Default::default(),
             bitrate_mbps: 0,
             quality_max: false,
+            tablet_resolution: 100,
+            preserve_aspect: false,
             stream_priority: true,
             lossless_stills: false,
             tablet_brightness: 100,
@@ -196,6 +201,7 @@ impl Default for Config {
             audio_enabled: true,
             audio_device_match: vec![
                 "USBCD Tablet".into(),
+                "USBCD 平板扬声器".into(),
                 "Tablet-Lautsprecher".into(),
                 "Tablet Speakers".into(),
                 "VB-Audio Virtual Cable".into(),
@@ -297,8 +303,14 @@ impl Config {
         ) {
             self.audio_device_rename = Config::default().audio_device_rename;
         }
+        if crate::i18n::is_chinese() && self.audio_device_rename == "USBCD Tablet Speakers" {
+            self.audio_device_rename = Config::default().audio_device_rename;
+        }
         if !self.audio_device_match.iter().any(|m| m == "USBCD Tablet") {
             self.audio_device_match.insert(0, "USBCD Tablet".into());
+        }
+        if !self.audio_device_match.iter().any(|m| m == "USBCD 平板扬声器") {
+            self.audio_device_match.push("USBCD 平板扬声器".into());
         }
         // Der Paketname landet in adb-Befehlen: nur gültige Android-Paketnamen zulassen
         if !valid_package(&self.android_package) {

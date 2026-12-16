@@ -684,14 +684,15 @@ mod tests {
 
     #[test]
     fn hints_by_maker() {
+        let blocker = if crate::i18n::is_chinese() { "自动拦截" } else { "Auto Blocker" };
         let blocked = "Failure [INSTALL_FAILED_USER_RESTRICTED: Install canceled by user]";
-        assert!(install_hint("samsung", blocked, false).contains("Auto Blocker"));
-        assert!(install_hint("samsung", "", true).contains("Auto Blocker"));
-        assert!(!install_hint("google", blocked, false).contains("Auto Blocker"));
-        assert!(!install_hint("lenovo", "", true).contains("Auto Blocker"));
+        assert!(install_hint("samsung", blocked, false).contains(blocker));
+        assert!(install_hint("samsung", "", true).contains(blocker));
+        assert!(!install_hint("google", blocked, false).contains(blocker));
+        assert!(!install_hint("lenovo", "", true).contains(blocker));
         // falsche Signatur geht immer vor, auch bei Samsung
         assert!(!install_hint("samsung", "INSTALL_FAILED_UPDATE_INCOMPATIBLE", false)
-            .contains("Auto Blocker"));
+            .contains(blocker));
         assert!(!install_hint("", "", false).is_empty());
         // Speicher voll – in allen Schreibweisen, auch vor dem Samsung-Hinweis
         for m in [
@@ -701,7 +702,8 @@ mod tests {
         ] {
             assert!(super::storage_full(m));
             assert!(install_hint("samsung", m, false).contains("Speicher")
-                || install_hint("samsung", m, false).contains("storage"));
+                || install_hint("samsung", m, false).contains("storage")
+                || install_hint("samsung", m, false).contains("存储空间"));
         }
         assert!(!super::storage_full(blocked));
     }

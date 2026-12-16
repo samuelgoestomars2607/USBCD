@@ -158,6 +158,7 @@ class StreamServer(
                             onUnsupported()
                             continue
                         }
+                        onSettings(JSONObject().put("source_aspect", c.optDouble("source_aspect", 0.0)))
                         val codec = c.getString("codec")
                         val w = c.getInt("width")
                         val h = c.getInt("height")

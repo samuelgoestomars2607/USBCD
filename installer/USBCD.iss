@@ -68,42 +68,60 @@ SignedUninstaller=yes
 ; Erklärseite vor der Installation je Sprache
 Name: "en"; MessagesFile: "compiler:Default.isl"; InfoBeforeFile: "before-install.txt"
 Name: "de"; MessagesFile: "compiler:Languages\German.isl"; InfoBeforeFile: "vor-der-installation.txt"
+Name: "zh"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"; InfoBeforeFile: "before-install-zh.txt"
 
 [CustomMessages]
 en.TaskVbCable=Install virtual speakers (VB-CABLE, downloaded from vb-audio.com – needed for sound)
 de.TaskVbCable=Virtuellen Lautsprecher installieren (VB-CABLE, wird von vb-audio.com geladen – nötig für den Ton)
+zh.TaskVbCable=安装虚拟扬声器（VB-CABLE，从 vb-audio.com 下载 – 畅享声音必需）
 en.TaskAutostart=Start automatically in the background at sign-in (recommended)
 de.TaskAutostart=Beim Anmelden automatisch im Hintergrund starten (empfohlen)
+zh.TaskAutostart=登录时在后台自动启动（推荐）
 en.IconSettings=USBCD – Settings and log
 de.IconSettings=USBCD – Einstellungen und Log
+zh.IconSettings=USBCD – 设置与日志
 en.IconDiagnose=USBCD – Diagnosis
 de.IconDiagnose=USBCD – Diagnose
+zh.IconDiagnose=USBCD – 诊断
 en.IconComment=Start USBCD – icon in the notification area
 de.IconComment=USBCD starten – Symbol im Infobereich der Taskleiste
+zh.IconComment=启动 USBCD – 图标位于任务栏通知区域
 en.VbDownloadFailed=VB-CABLE could not be downloaded.%nThe picture works anyway; for sound, run this setup again later.
 de.VbDownloadFailed=VB-CABLE konnte nicht heruntergeladen werden.%nDas Bild funktioniert trotzdem; für den Ton dieses Setup später erneut ausführen.
+zh.VbDownloadFailed=VB-CABLE 下载失败。%n画面功能不受影响；如需声音，请稍后再次运行本安装程序。
 en.VbFailed=VB-CABLE could not be installed (code %1).%nDetails: %2
 de.VbFailed=VB-CABLE konnte nicht installiert werden (Code %1).%nDetails: %2
+zh.VbFailed=VB-CABLE 安装失败（代码 %1）。%n详细信息：%2
 en.StatusSecure=Securing folders …
 de.StatusSecure=Ordner werden abgesichert …
+zh.StatusSecure=正在保护文件夹 …
 en.StatusMonitor=Setting up the virtual monitor (Windows may ask for confirmation) …
 de.StatusMonitor=Virtueller Monitor wird eingerichtet (Windows fragt evtl. nach) …
+zh.StatusMonitor=正在设置虚拟显示器（Windows 可能会要求确认）…
 en.MonitorFailed=The monitor driver could not be installed (code %1).%nDetails: %2
 de.MonitorFailed=Der Monitor-Treiber konnte nicht installiert werden (Code %1).%nDetails: %2
+zh.MonitorFailed=显示器驱动安装失败（代码 %1）。%n详细信息：%2
 en.StatusSpeaker=Installing virtual speakers (VB-CABLE) …
 de.StatusSpeaker=Virtueller Lautsprecher (VB-CABLE) wird installiert …
+zh.StatusSpeaker=正在安装虚拟扬声器（VB-CABLE）…
 en.StatusService=Setting up the USBCD helper service …
 de.StatusService=USBCD-Hilfsdienst wird eingerichtet …
+zh.StatusService=正在设置 USBCD 辅助服务 …
 en.ServiceFailed=The USBCD helper service could not be set up – without it the tablet monitor cannot be switched on.%nDetails: %1
 de.ServiceFailed=Der USBCD-Hilfsdienst konnte nicht eingerichtet werden – ohne ihn lässt sich der Tablet-Monitor nicht einschalten.%nDetails: %1
+zh.ServiceFailed=USBCD 辅助服务设置失败 – 没有它，平板显示器将无法开启。%n详细信息：%1
 en.SecureFailed=The folders could not be secured.%nDetails: %1
 de.SecureFailed=Die Ordner konnten nicht abgesichert werden.%nDetails: %1
+zh.SecureFailed=文件夹保护失败。%n详细信息：%1
 en.AppDirInsecure=The installation folder could not be secured (only administrators may change it, because the USBCD helper service and the webcam run with system rights).%n%nPlease choose a different folder, e.g. under "Program Files".
 de.AppDirInsecure=Der Installationsordner konnte nicht abgesichert werden (nur Administratoren dürfen ihn ändern, weil der USBCD-Hilfsdienst und die Webcam mit Systemrechten laufen).%n%nBitte einen anderen Ordner wählen, z. B. unter „Programme“.
+zh.AppDirInsecure=无法保护安装文件夹（只有管理员才能修改它，因为 USBCD 辅助服务和网络摄像头以系统权限运行）。%n%n请选择其他文件夹，例如“Program Files”下。
 en.AskRemoveVb=Also remove the virtual speakers (VB-CABLE)?%n%nUSBCD's setup installed them for the tablet sound. Choose “No” only if other programs use VB-CABLE – it is then reset to its original state (name “CABLE Input”).
 de.AskRemoveVb=Den virtuellen Lautsprecher (VB-CABLE) ebenfalls entfernen?%n%nDas USBCD-Setup hat ihn für den Tablet-Ton installiert. Nur „Nein“ wählen, wenn andere Programme VB-CABLE nutzen – dann wird er auf den Auslieferungszustand zurückgesetzt (Name „CABLE Input“).
+zh.AskRemoveVb=是否同时移除虚拟扬声器（VB-CABLE）？%n%nUSBCD 安装程序为平板声音安装了它。仅当其他程序也使用 VB-CABLE 时才选择“否” – 那样它会恢复原状（名称“CABLE Input”）。
 en.AskRemoveApp=Also remove the USBCD app from the connected tablet?%n%n(Only works if the tablet is connected now.)
 de.AskRemoveApp=Die USBCD-App auch vom angeschlossenen Tablet entfernen?%n%n(Klappt nur, wenn das Tablet gerade angeschlossen ist.)
+zh.AskRemoveApp=是否同时从已连接的平板移除 USBCD 应用？%n%n（仅当平板当前已连接时有效。）
 
 [Tasks]
 Name: "vbcable"; Description: "{cm:TaskVbCable}"; Check: not VbCableInstalled
@@ -136,6 +154,8 @@ Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreve
 Source: "..\host\assets\USBCDGrotesk-OFL.txt"; DestDir: "{app}"; DestName: "OFL.txt"; Flags: ignoreversion
 Source: "..\README.de.md"; DestDir: "{app}"; DestName: "LIESMICH.md"; Flags: ignoreversion; Languages: de
 Source: "..\README.md"; DestDir: "{app}"; DestName: "README.md"; Flags: ignoreversion; Languages: en
+
+Source: "..\README.zh.md"; DestDir: "{app}"; DestName: "README.md"; Flags: ignoreversion; Languages: zh
 
 [Icons]
 ; startet USBCD bzw. lässt die laufende Instanz ihre Info-Blase zeigen

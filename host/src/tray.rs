@@ -137,7 +137,7 @@ fn show_about() {
     }
     std::thread::spawn(|| {
         let text = format!(
-            "USBCD {}\nCopyright © 2026 Samuel E. Ramirez\n\n{}\n\n{}\n\n{}\ngithub.com/samuelgoestomars2607/USBCD\n\n{}",
+            "USBCD {}\n© 2026 Samuel E. Ramirez\n\n{}\n\n{}\n\n{}\ngithub.com/samuelgoestomars2607/USBCD\n\n{}",
             env!("CARGO_PKG_VERSION"),
             tr(
                 "USBCD ist freie Software unter der GNU General Public License v3.0 oder später. \
@@ -204,6 +204,10 @@ fn open(target: &str) {
 }
 
 // Menü-IDs der Einstellungen
+const ID_RES: usize = 86;
+const ID_WINDOWS: usize = 90;
+const ID_FILL: usize = 91;
+const ID_FIT: usize = 92;
 const ID_AUDIO: usize = 10;
 const ID_Q_LOW: usize = 20;
 const ID_Q_STD: usize = 21;
@@ -473,6 +477,48 @@ unsafe fn show_menu(hwnd: HWND) {
     GetCursorPos(&mut pt);
     let cfg = crate::config::current();
 
+    let resolution = CreatePopupMenu();
+    let modes = (*crate::session::TABLET_MODE.lock().unwrap())
+        .map(|(w, h, hz)| crate::vdd::offered_modes(w, h, hz));
+    for (i, pct) in crate::session::PRESETS.iter().enumerate() {
+        let size = match &modes {
+            Some(list) => match list.get(i) {
+                Some((w, h, _)) => format!("{w} × {h}"),
+                None => continue,
+            },
+            None => format!("{pct}%"),
+        };
+        let label = if i == 0 {
+            format!("{} ({size})", tr("Nativ", "Native"))
+        } else {
+            size
+        };
+        append(
+            resolution,
+            check(cfg.tablet_resolution == *pct),
+            ID_RES + i,
+            &label,
+        );
+    }
+    append(
+        resolution,
+        check(cfg.tablet_resolution == 0),
+        ID_WINDOWS,
+        tr("Windows-Einstellung", "Windows setting"),
+    );
+    let fit = CreatePopupMenu();
+    append(
+        fit,
+        check(!cfg.preserve_aspect),
+        ID_FILL,
+        tr("Vollbild strecken", "Stretch to fill"),
+    );
+    append(
+        fit,
+        check(cfg.preserve_aspect),
+        ID_FIT,
+        tr("Seitenverhältnis beibehalten", "Keep aspect ratio"),
+    );
     let quality = quality_menu(&cfg);
     let pen = pen_pressure_menu(&cfg);
     let pen_btn = pen_button_menu(&cfg);
@@ -605,6 +651,18 @@ unsafe fn show_menu(hwnd: HWND) {
     append(
         m,
         MF_STRING | MF_POPUP,
+        resolution as usize,
+        tr("Tablet-Auflösung", "Tablet resolution"),
+    );
+    append(
+        m,
+        MF_STRING | MF_POPUP,
+        fit as usize,
+        tr("Bildanpassung", "Screen fit"),
+    );
+    append(
+        m,
+        MF_STRING | MF_POPUP,
         quality as usize,
         tr("Bildqualität", "Picture quality"),
     );
@@ -659,10 +717,14 @@ unsafe fn show_menu(hwnd: HWND) {
         m,
         MF_STRING,
         ID_NOTES,
-        &tr("Was ist neu in {v}?", "What's new in {v}?")
-            .replace("{v}", env!("CARGO_PKG_VERSION")),
+        &tr("Was ist neu in {v}?", "What's new in {v}?").replace("{v}", env!("CARGO_PKG_VERSION")),
     );
-    append(m, MF_STRING, ID_SUPPORT, tr("USBCD unterstützen", "Support USBCD"));
+    append(
+        m,
+        MF_STRING,
+        ID_SUPPORT,
+        tr("USBCD unterstützen", "Support USBCD"),
+    );
     append(m, MF_STRING, ID_ABOUT, tr("Über USBCD …", "About USBCD …"));
     append(m, MF_STRING, ID_QUIT, tr("USBCD beenden", "Quit USBCD"));
 
@@ -794,6 +856,19 @@ fn system_uses_dark() -> bool {
 fn handle_setting(id: usize) -> bool {
     use crate::config::update;
     match id {
+        ID_RES..=ID_WINDOWS => {
+            update(|c| {
+                c.tablet_resolution = crate::session::PRESETS
+                    .get(id - ID_RES)
+                    .copied()
+                    .unwrap_or(0)
+            });
+            crate::state::request_reconnect();
+        }
+        ID_FILL | ID_FIT => {
+            update(|c| c.preserve_aspect = id == ID_FIT);
+            crate::state::request_reconnect();
+        }
         ID_AUDIO => {
             update(|c| c.audio_enabled = !c.audio_enabled);
             crate::state::mark_settings_dirty(); // Lautstärketasten hängen davon ab

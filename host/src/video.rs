@@ -196,7 +196,7 @@ pub fn ffmpeg_args(cfg: &Config, p: &StreamParams) -> Vec<String> {
 fn capture_source(cfg: &Config, p: &StreamParams) -> String {
     let cursor = if cfg.capture_cursor { 1 } else { 0 };
     format!(
-        "gfxcapture=hmonitor={}:max_framerate={}:capture_cursor={cursor}{}:width={}:height={}:resize_mode=scale_aspect{}{}",
+        "gfxcapture=hmonitor={}:max_framerate={}:capture_cursor={cursor}{}:width={}:height={}:resize_mode=scale{}{}",
         p.hmonitor,
         if p.probe { PROBE_FPS } else { p.fps },
         // erst ab FFmpeg > 9.0 vorhanden

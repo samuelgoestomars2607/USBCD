@@ -138,8 +138,7 @@ static KEY_REQUESTS: AtomicU32 = AtomicU32::new(0);
 static MANAGER: AtomicBool = AtomicBool::new(false);
 
 pub fn camera_name() -> &'static str {
-    // in beiden Sprachen gleich
-    "USBCD Tablet Webcam"
+    if crate::i18n::is_chinese() { "USBCD 平板摄像头" } else { "USBCD Tablet Webcam" }
 }
 
 /// Beim Start: Webcam einrichten, falls im Menü eingeschaltet.

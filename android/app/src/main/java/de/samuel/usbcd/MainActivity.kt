@@ -91,6 +91,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             visibility = View.GONE
         }
         root.addView(stillView, FrameLayout.LayoutParams(-1, -1))
+        root.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, oright, ob ->
+            if (r - l != oright - ol || b - t != ob - ot) layoutVideo(r - l, b - t)
+        }
         loading = LoadingScreen(this, mode, ui,
             onShow = { showingVideo = false; hideStill() },
             onHide = { showingVideo = true })
@@ -169,10 +172,39 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
 
     // --- Touch und S Pen → PC ---------------------------------------------------
 
+    private var sourceAspect = 0.0
+    private var ignoreGesture = false
+    private val origin = IntArray(2)
+
+    private fun layoutVideo(width: Int, height: Int) {
+        if (width <= 0 || height <= 0) return
+        val (w, h) = videoSize(width, height, sourceAspect)
+        for (view in listOf(surfaceView, stillView)) {
+            view.layoutParams = FrameLayout.LayoutParams(w.coerceAtLeast(1), h.coerceAtLeast(1), Gravity.CENTER)
+        }
+    }
+
     private fun forward(ev: MotionEvent): Boolean {
         if (!showingVideo) return false
-        val v = window.decorView
-        return input?.handle(ev, v.width, v.height) == true
+        val v = surfaceView
+        v.getLocationInWindow(origin)
+        val dx = origin[0].toFloat()
+        val dy = origin[1].toFloat()
+        val outside = ev.x < dx || ev.y < dy || ev.x >= dx + v.width || ev.y >= dy + v.height
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> ignoreGesture = outside
+            MotionEvent.ACTION_HOVER_MOVE, MotionEvent.ACTION_HOVER_ENTER -> if (outside) return false
+        }
+        if (ignoreGesture) {
+            if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) ignoreGesture = false
+            return false
+        }
+        ev.offsetLocation(-dx, -dy)
+        return try {
+            input?.handle(ev, v.width, v.height) == true
+        } finally {
+            ev.offsetLocation(dx, dy)
+        }
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean =
@@ -374,6 +406,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
 
     /** Einstellungen vom PC (Taskleisten-Menü), z. B. Helligkeit. */
     private fun applySettings(s: org.json.JSONObject) {
+        if (s.has("source_aspect")) {
+            sourceAspect = s.optDouble("source_aspect", 0.0)
+            val root = surfaceView.parent as View
+            layoutVideo(root.width, root.height)
+        }
         if (s.has("brightness")) {
             val b = s.getDouble("brightness").toFloat().coerceIn(0.05f, 1f)
             getSharedPreferences("usbcd", MODE_PRIVATE).edit().putFloat("brightness", b).apply()

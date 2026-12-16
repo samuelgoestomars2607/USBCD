@@ -382,7 +382,7 @@ fn run_inner(cfg: &Config, adb: &Adb, serial: &str, launch: bool) -> Result<()> 
     // nächstkleinere Auflösung (das Tablet rechnet hoch). Wählbar bleibt alles.
     let pc = crate::pcinfo::read(cfg);
     crate::log!("{}", crate::pcinfo::line(&pc));
-    let light = size.is_some() && pc.encoder == Encoder::Software;
+    let light = cfg.tablet_resolution == 0 && size.is_some() && pc.encoder == Encoder::Software;
     if light {
         let (lw, lh) = crate::vdd::light_mode(w, h, hz);
         crate::log!(
@@ -402,6 +402,7 @@ fn run_inner(cfg: &Config, adb: &Adb, serial: &str, launch: bool) -> Result<()> 
     }
     cleanup.display_on = true;
 
+    *TABLET_MODE.lock().unwrap() = Some((w, h, hz));
     let (vd, hmon) = attach_monitor(cfg, w, h, hz)?;
     if let Some((mw, mh, mhz)) = display::mode_of(&vd.device_name) {
         crate::log!("Windows-Modus des Tablet-Monitors: {mw}x{mh} @ {mhz} Hz");
@@ -560,7 +561,11 @@ fn run_inner(cfg: &Config, adb: &Adb, serial: &str, launch: bool) -> Result<()> 
         // erstes Verbinden dieses Tablets: Dekoder wird geprüft, danach ggf. umgestellt –
         // das Tablet zeigt so lange den Verbindungsbildschirm (kein sichtbarer Ruckler)
         let check = live.params.probe;
+        let aspect = display::mode_of(&vd.device_name)
+            .filter(|&(_, h, _)| live.cur.preserve_aspect && h > 0)
+            .map_or(0.0, |(w, h, _)| w as f64 / h as f64);
         let conf = serde_json::json!({
+            "source_aspect": aspect,
             "codec": live.params.codec.name(),
             "width": live.params.width,
             "height": live.params.height,
@@ -609,6 +614,37 @@ fn connect(cfg: &Config, adb: &Adb, serial: &str, launch: bool) -> Result<(TcpSt
     })
 }
 
+pub static TABLET_MODE: std::sync::Mutex<Option<(u32, u32, u32)>> = std::sync::Mutex::new(None);
+pub const PRESETS: [u8; 4] = [100, 80, 64, 50];
+
+fn choose_mode(
+    native: (u32, u32, u32),
+    preset: u8,
+    current: Option<(u32, u32, u32)>,
+) -> (u32, u32, u32) {
+    let (w, h, hz) = native;
+    let modes = crate::vdd::offered_modes(w, h, hz);
+    if preset == 0 {
+        return current.filter(|m| modes.contains(m)).unwrap_or(native);
+    }
+    PRESETS
+        .iter()
+        .position(|&p| p == preset)
+        .and_then(|i| modes.get(i))
+        .copied()
+        .unwrap_or(native)
+}
+
+#[test]
+fn tab_s9_modes() {
+    let native = (2560, 1600, 120);
+    let lower = Some((2048, 1280, 120));
+    assert_eq!(choose_mode(native, 100, lower), native);
+    assert_eq!(choose_mode(native, 80, None), lower.unwrap());
+    assert_eq!(choose_mode(native, 50, None), (1280, 800, 120));
+    assert_eq!(choose_mode(native, 0, lower), lower.unwrap());
+}
+
 /// Virtuellen Monitor finden, an den Desktop anhängen und auf den Modus des Tablets
 /// stellen. Liefert ihn mit seinem Monitor-Handle (für die Aufnahme).
 fn attach_monitor(cfg: &Config, w: u32, h: u32, hz: u32) -> Result<(display::VirtualDisplay, u64)> {
@@ -649,12 +685,8 @@ fn attach_monitor(cfg: &Config, w: u32, h: u32, hz: u32) -> Result<(display::Vir
             Err(e) => crate::log!("Tablet-Monitor anhängen: {e:#}"),
         }
     }
-    // Eine in Windows gewählte kleinere Auflösung im Seitenverhältnis des Tablets bleibt
-    // (Windows merkt sie sich), sonst die des Tablets
-    let (tw, th, thz) = match display::mode_of(&vd.device_name) {
-        Some(m) if vd.attached && crate::vdd::offered_modes(w, h, hz).contains(&m) => m,
-        _ => (w, h, hz),
-    };
+    let current = display::mode_of(&vd.device_name).filter(|_| vd.attached);
+    let (tw, th, thz) = choose_mode((w, h, hz), cfg.tablet_resolution, current);
     if let Err(e) = display::set_mode(&vd, tw, th, thz, cfg.display_position) {
         crate::log!(
             "Modus setzen: {e:#} – aktueller Modus: {:?}",
@@ -846,7 +878,17 @@ impl Live {
             );
         }
         // neue Einstellungen übernehmen, ohne Verbindung und Monitor anzufassen
-        self.cur = crate::config::current();
+        let next = crate::config::current();
+        if next.tablet_resolution != self.cur.tablet_resolution && next.tablet_resolution != 0 {
+            let (w, h, hz) = choose_mode(ctx.native, next.tablet_resolution, None);
+            if let Err(e) = display::set_mode(ctx.vd, w, h, hz, next.display_position) {
+                crate::log!("Tablet resolution: {e:#}");
+            }
+            if let Some(hm) = display::hmonitor_for(&ctx.vd.device_name) {
+                self.params.hmonitor = hm;
+            }
+        }
+        self.cur = next;
         if self.params.probe && !LINK.probing() {
             self.params.probe = false; // Prüfung beendet → normale Bildrate
         }
@@ -951,7 +993,9 @@ impl Link {
 
     /// Neue Prüfung beginnen; liefert ihre Nummer für den Zeitgeber.
     fn next_probe(&self) -> u64 {
-        self.probe_gen.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1
+        self.probe_gen
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+            + 1
     }
 
     fn is_current_probe(&self, n: u64) -> bool {
@@ -1177,7 +1221,10 @@ impl InputReader {
                         Some(lines) if !lines.is_empty() => {
                             crate::log!("Tablet-Selbsttest:\n{}", lines.join("\n"));
                         }
-                        _ => crate::log!("Tablet-Selbsttest unlesbar ({} Bytes) – ignoriert", p.len()),
+                        _ => crate::log!(
+                            "Tablet-Selbsttest unlesbar ({} Bytes) – ignoriert",
+                            p.len()
+                        ),
                     },
                     _ => {}
                 }

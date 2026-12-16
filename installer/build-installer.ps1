@@ -22,6 +22,7 @@
 #   $env:USBCD_SIGN_CERT_THUMBPRINT = '<SHA1-Fingerabdruck im Zertifikatspeicher>'
 
 param(
+    [switch]$NoPause,
     [switch]$Refresh,     # Abhängigkeiten neu herunterladen (übernimmt neue Prüfsummen)
     [switch]$UpdateDeps   # geänderte Prüfsummen bewusst übernehmen
 )
@@ -33,7 +34,7 @@ trap {
     Write-Host "`nFEHLER: $_" -ForegroundColor Red
     Write-Host "Protokoll: installer\build.log"
     Stop-Transcript | Out-Null
-    Read-Host 'Enter zum Schließen'
+    if (-not $NoPause) { Read-Host 'Enter zum Schließen' }
     exit 1
 }
 $ProgressPreference = 'SilentlyContinue'
@@ -61,8 +62,11 @@ function Get-TreeHash([string]$Path) {
     $item = Get-Item -LiteralPath $Path
     if (-not $item.PSIsContainer) { return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash }
     $root = $item.FullName.TrimEnd('\')
-    $lines = Get-ChildItem -LiteralPath $root -Recurse -File | Sort-Object FullName | ForEach-Object {
-        $_.FullName.Substring($root.Length) + ':' + (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
+    # Stable order across Windows PowerShell (NLS) and PowerShell 7 (ICU).
+    [string[]]$paths = @(Get-ChildItem -LiteralPath $root -Recurse -File | Select-Object -ExpandProperty FullName)
+    [Array]::Sort($paths, [StringComparer]::OrdinalIgnoreCase)
+    $lines = $paths | ForEach-Object {
+        $_.Substring($root.Length) + ':' + (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash
     }
     $sha = [Security.Cryptography.SHA256]::Create()
     $bytes = [Text.Encoding]::UTF8.GetBytes(($lines -join "`n"))
@@ -347,7 +351,7 @@ function Find-Iscc {
     if ($c) { $found += $c.Source }
     foreach ($v in 6, 7) {
         foreach ($p in @("${env:ProgramFiles(x86)}\Inno Setup $v\ISCC.exe", "$env:ProgramFiles\Inno Setup $v\ISCC.exe",
-                         "$env:LOCALAPPDATA\Programs\Inno Setup $v\ISCC.exe")) {
+                         "$env:LOCALAPPDATA\Programs\Inno Setup $v\ISCC.exe") {
             if (Test-Path $p) { $found += $p }
         }
     }
@@ -417,12 +421,7 @@ for ($try = 2; $rc -ne 0 -and $try -le 3 -and (($isccLog | Out-String) -match 'E
 if ($rc -ne 0) { throw 'Inno Setup meldet Fehler' }
 
 $out = Join-Path $here "Output\USBCD-Setup-$version.exe"
-# ältere Setups aufräumen – nur das gerade gebaute bleibt liegen
-if (Test-Path -LiteralPath $out) {
-    Get-ChildItem -LiteralPath (Join-Path $here 'Output') -Filter 'USBCD-Setup-*' |
-        Where-Object { $_.FullName -ne $out } |
-        ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
-}
+if (-not (Test-Path -LiteralPath $out)) { throw 'Setup fehlt' }
 # --- Update-Signatur (nur mit Update-Schlüssel) ---
 $sigOut = "$out.sig"
 Remove-Item -LiteralPath $sigOut -Force -ErrorAction SilentlyContinue
@@ -460,5 +459,7 @@ if ($updRaw) {
 
 Write-Host "`nFertig: $out" -ForegroundColor Green
 Stop-Transcript | Out-Null
-explorer.exe (Join-Path $here 'Output')
-Read-Host 'Enter zum Schließen'
+if (-not $NoPause) {
+    explorer.exe (Join-Path $here 'Output')
+    Read-Host 'Enter zum Schließen'
+}

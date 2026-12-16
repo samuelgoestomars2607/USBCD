@@ -11,8 +11,8 @@ android {
         applicationId = "de.samuel.usbcd"
         minSdk = 26
         targetSdk = 35
-        versionCode = 29
-        versionName = "0.6.26"
+        versionCode = 30
+        versionName = "0.6.29"
     }
 
     // Eigener Release-Schlüssel – legt installer\build-installer.ps1 beim ersten Bauen an
