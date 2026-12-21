@@ -215,8 +215,9 @@ const PEN_CURVES: [PenPressure; 3] = [PenPressure::Soft, PenPressure::Linear, Pe
 const ID_PENBTN_BASE: usize = 64; // 64..=65 → Rechtsklick/Radierer
 const ID_CAM_BASE: usize = 70; // 70..=85 → Kameras für die Webcam (höchstens MAX_CAMERAS)
 const PEN_BUTTONS: [ButtonMode; 2] = [ButtonMode::RightClick, ButtonMode::Eraser];
-const ID_B_BASE: usize = 30; // 30..=33 → 100/75/50/25 %
-const BRIGHTNESS: [u32; 4] = [100, 75, 50, 25];
+const ID_B_BASE: usize = 30; // 30..=34 → 100/75/50/25/10 %
+const BRIGHTNESS: [u32; 5] = [100, 75, 50, 25, 10];
+const ID_B_DEVICE: usize = 36;
 const ID_AUTOSTART: usize = 40;
 const ID_INPUT: usize = 50;
 const ID_STATS: usize = 51;
@@ -401,6 +402,13 @@ unsafe fn camera_menu(cams: &[crate::camera::CamChoice], current: Option<&str>) 
 /// Untermenü „Tablet-Helligkeit“.
 unsafe fn brightness_menu(cfg: &crate::config::Config) -> HMENU {
     let bright = CreatePopupMenu();
+    append(
+        bright,
+        check(cfg.tablet_brightness == 0),
+        ID_B_DEVICE,
+        tr("Gerätehelligkeit verwenden", "Use device brightness"),
+    );
+    append(bright, MF_SEPARATOR, 0, "");
     for (i, b) in BRIGHTNESS.iter().enumerate() {
         append(
             bright,
@@ -826,6 +834,10 @@ fn handle_setting(id: usize) -> bool {
         i if (ID_PENBTN_BASE..ID_PENBTN_BASE + PEN_BUTTONS.len()).contains(&i) => {
             let mode = PEN_BUTTONS[i - ID_PENBTN_BASE];
             update(|c| c.pen_button = mode);
+        }
+        ID_B_DEVICE => {
+            update(|c| c.tablet_brightness = 0);
+            crate::state::mark_settings_dirty();
         }
         i if (ID_B_BASE..ID_B_BASE + BRIGHTNESS.len()).contains(&i) => {
             let b = BRIGHTNESS[i - ID_B_BASE];

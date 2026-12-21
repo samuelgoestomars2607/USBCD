@@ -2,7 +2,7 @@
 //! verschiedenen Threads): Beenden, Statuszeile, Anforderungen aus dem Menü, Bildschirm
 //! aus/gesperrt, wartende Geräte, Herunterfahren.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 
 static SHUTDOWN: AtomicBool = AtomicBool::new(false);
@@ -122,6 +122,17 @@ pub fn set_windows_ending(on: bool) {
 /// Laufende Übertragung beenden (z. B. Gerät auf „nie verwenden“ gestellt).
 pub fn request_end_session() {
     END_SESSION.store(true, Ordering::SeqCst);
+}
+
+static APP_VERSION: AtomicU64 = AtomicU64::new(0);
+
+/// `versionCode` der verbundenen Tablet-App (0 = keine aktive Verbindung).
+pub fn set_app_version(v: u64) {
+    APP_VERSION.store(v, Ordering::Relaxed);
+}
+
+pub fn app_version() -> u64 {
+    APP_VERSION.load(Ordering::Relaxed)
 }
 
 pub fn take_end_session() -> bool {

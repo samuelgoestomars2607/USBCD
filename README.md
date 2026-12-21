@@ -219,7 +219,7 @@ USBCD runs as an **icon in the notification area** (possibly under ^). Click it 
 | Tablet volume buttons control the tablet speakers | the tablet buttons turn “USBCD Tablet Speakers” in Windows up/down, shown on the tablet (default: on) |
 | Switch tablet off (picture and sound) | removes the tablet monitor and turns the tablet display off without unplugging; the same item switches it back on |
 | Picture quality | Data saver (10 Mbit/s) · Standard (automatic) · High (40 Mbit/s) · Maximum (constant quality) – plus *Lossless still images*, see [Colour accuracy](#colour-accuracy) |
-| Tablet brightness | 100 % · 75 % · 50 % · 25 % – applies immediately |
+| Tablet brightness | Use device brightness · 100 % · 75 % · 50 % · 25 % · 10 % – applies immediately |
 | Sound settings / Display settings | opens the Windows settings |
 | Open settings and log | folder with `usbcd.toml` and `usbcd.log` |
 | Start automatically at sign-in | autostart on/off |
@@ -318,7 +318,7 @@ shows the changes of the installed version.
 | `codec` | `"auto"` | `hevc` / `avc` |
 | `bitrate_mbps` | `0` | 0 = automatic (20–80 Mbit/s) |
 | `max_fps` | `0` | 0 = tablet maximum |
-| `tablet_brightness` | `100` | tablet brightness in % |
+| `tablet_brightness` | `100` | tablet brightness in % (`0` = use device brightness; older app versions below 30 fall back to `100` %) |
 | `audio_enabled` | `true` | send sound |
 | `audio_device_rename` | `"USBCD Tablet Lautsprecher"` | name of the speaker in Windows (English Windows: "USBCD Tablet Speakers") |
 | `auto_switch_audio` | `false` | make the tablet speakers the default output when connecting |
