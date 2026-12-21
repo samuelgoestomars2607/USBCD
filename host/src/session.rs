@@ -71,6 +71,7 @@ impl Drop for Cleanup<'_> {
         // Den virtuellen Monitor schaltet die Hauptschleife aus – erst wenn das
         // Tablet wirklich weg ist, nicht bei kurzen USB-Aussetzern (sonst springen Fenster).
         let _ = self.display_on;
+        crate::state::set_app_version(0);
         let _ = self.adb.on(
             &self.serial,
             &[
@@ -356,6 +357,14 @@ fn run_inner(cfg: &Config, adb: &Adb, serial: &str, launch: bool) -> Result<()> 
         hello.modes.len(),
         hello.app_version
     );
+    crate::state::set_app_version(hello.app_version);
+    if cfg.tablet_brightness == 0 && hello.app_version < crate::config::MIN_DEVICE_BRIGHTNESS_APP_VERSION {
+        crate::log!(
+            "Tablet-App ({}) ist zu alt für „Gerätehelligkeit verwenden“ (nötig: {}) – sende 100 %",
+            hello.app_version,
+            crate::config::MIN_DEVICE_BRIGHTNESS_APP_VERSION
+        );
+    }
     let (w, h) = (hello.width, hello.height);
     let hz = hello.refresh.round() as u32;
 

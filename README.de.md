@@ -226,7 +226,7 @@ USBCD läuft als **Symbol im Infobereich der Taskleiste** (ggf. unter ^). Klick 
 | Lautstärketasten des Tablets regeln den Tablet-Lautsprecher | die Tasten am Tablet stellen „USBCD Tablet Lautsprecher“ in Windows lauter/leiser, mit Anzeige auf dem Tablet (Standard: an) |
 | Tablet ausschalten (Bild und Ton) | Tablet-Monitor weg, Tablet-Display aus, ohne das Kabel zu ziehen; derselbe Menüpunkt schaltet wieder ein |
 | Bildqualität | Sparsam (10 Mbit/s) · Standard (automatisch) · Hoch (40 Mbit/s) · Maximal (gleichbleibende Qualität) – dazu *Standbilder verlustfrei*, siehe [Farbtreue](#farbtreue) |
-| Tablet-Helligkeit | 100 % · 75 % · 50 % · 25 % – wirkt sofort |
+| Tablet-Helligkeit | Gerätehelligkeit verwenden · 100 % · 75 % · 50 % · 25 % · 10 % – wirkt sofort |
 | Soundeinstellungen / Anzeigeeinstellungen | öffnet die Windows-Einstellungen |
 | Einstellungen und Log öffnen | Ordner mit `usbcd.toml` und `usbcd.log` |
 | Beim Anmelden automatisch starten | Autostart ein/aus |
@@ -330,7 +330,7 @@ Wenn ja, erscheint eine Benachrichtigung mit **Jetzt aktualisieren**, **Was ist 
 | `codec` | `"auto"` | `hevc` / `avc` |
 | `bitrate_mbps` | `0` | 0 = automatisch (20–80 Mbit/s) |
 | `max_fps` | `0` | 0 = Tablet-Maximum |
-| `tablet_brightness` | `100` | Helligkeit des Tablets in % |
+| `tablet_brightness` | `100` | Helligkeit des Tablets in % (`0` = Gerätehelligkeit verwenden; ältere App-Versionen unter 30 nutzen `100` %) |
 | `audio_enabled` | `true` | Ton übertragen |
 | `audio_device_rename` | `"USBCD Tablet Lautsprecher"` | Name des Lautsprechers in Windows (englisches Windows: „USBCD Tablet Speakers“) |
 | `auto_switch_audio` | `false` | Tablet-Lautsprecher beim Anstecken automatisch zum Standard machen |

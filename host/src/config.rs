@@ -76,7 +76,7 @@ pub struct Config {
     /// Standbilder verlustfrei: steht das Bild still, schickt USBCD ein pixelgenaues Bild
     /// hinterher (exakte Farben, scharfe farbige Schrift) – für starke PCs
     pub lossless_stills: bool,
-    /// Helligkeit des Tablets in Prozent (Menü „Tablet-Helligkeit“)
+    /// Helligkeit des Tablets in Prozent (0 = Gerätehelligkeit; Menü „Tablet-Helligkeit“)
     pub tablet_brightness: u32,
     /// 0 = keine Begrenzung (Tablet-Maximum)
     pub max_fps: u32,
@@ -359,6 +359,25 @@ pub fn set_current(c: Config) {
         .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(c);
 }
 
+/// VersionCode der Tablet-App, ab dem `brightness: -1` (Gerätehelligkeit) unterstützt wird.
+pub const MIN_DEVICE_BRIGHTNESS_APP_VERSION: u64 = 30;
+
+impl Config {
+    /// Wert für das SETTINGS-Feld `brightness`: `-1.0` (Gerätehelligkeit) nur ab App-Version
+    /// 30; ältere Apps klemmen `-1.0` auf 5 %, daher dort `1.0` (100 %) senden.
+    pub fn brightness_override_for_app(&self, app_version: u64) -> f32 {
+        if self.tablet_brightness == 0 {
+            if app_version >= MIN_DEVICE_BRIGHTNESS_APP_VERSION {
+                -1.0
+            } else {
+                1.0
+            }
+        } else {
+            self.tablet_brightness.clamp(5, 100) as f32 / 100.0
+        }
+    }
+}
+
 /// Einstellung ändern und dauerhaft in usbcd.toml speichern.
 pub fn update(f: impl FnOnce(&mut Config)) {
     let mut c = current();
@@ -382,6 +401,27 @@ pub fn valid_package(p: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn brightness_defaults_and_app_compat() {
+        let new: super::Config = toml::from_str("").unwrap();
+        assert_eq!(new.tablet_brightness, 100);
+        assert_eq!(new.brightness_override_for_app(29), 1.0);
+        assert_eq!(new.brightness_override_for_app(30), 1.0);
+
+        let device: super::Config = toml::from_str("tablet_brightness = 0").unwrap();
+        assert_eq!(device.brightness_override_for_app(0), 1.0);
+        assert_eq!(device.brightness_override_for_app(29), 1.0);
+        assert_eq!(device.brightness_override_for_app(30), -1.0);
+
+        for (saved, expected) in [(1, 0.05), (10, 0.10), (25, 0.25), (100, 1.0), (200, 1.0)] {
+            let c: super::Config =
+                toml::from_str(&format!("tablet_brightness = {saved}")).unwrap();
+            assert_eq!(c.tablet_brightness, saved);
+            assert_eq!(c.brightness_override_for_app(29), expected);
+            assert_eq!(c.brightness_override_for_app(30), expected);
+        }
+    }
+
     #[test]
     fn package_names() {
         assert!(super::valid_package("de.samuel.usbcd"));
