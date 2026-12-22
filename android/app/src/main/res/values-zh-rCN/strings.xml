@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="waiting">正在等待 PC …</string>
+    <string name="waiting_detail">请通过 USB-C 将平板连接到 PC。\n必须已开启 USB 调试。</string>
+    <string name="connected">已连接</string>
+    <string name="starting">%1$s\n正在启动画面 …</string>
+    <string name="unsupported">不支持该画面</string>
+    <string name="unsupported_detail">此平板无法解码来自 PC 的画面，
+即使以较低分辨率也不行。详细信息请在 PC 上的 USBCD 日志中查看。</string>
+    <string name="port_busy">连接被阻止</string>
+    <string name="port_busy_detail">此平板上的另一个应用正在使用 USBCD 连接。\n不会显示或传输任何内容。请检查未知应用\n并重启平板。</string>
+    <string name="stats_format">%1$.0f 帧/秒 · %2$.1f Mbit/s\n解码 %3$.1f ms · USB %4$.1f ms\n%5$s</string>
+    <string name="stats_wait">正在测量 …</string>
+    <string name="volume_level">音量 %1$d %%</string>
+    <string name="volume_muted">已静音</string>
+    <string name="dnd_permission">USBCD：请允许“勿扰模式”访问权限，以免通知遮挡屏幕。</string>
+</resources>
